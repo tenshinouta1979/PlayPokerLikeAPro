@@ -4,6 +4,7 @@ import 'package:poker_engine/poker_engine.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../counting/counting_controller.dart';
 import '../counting/counting_progress.dart';
+import '../equity/equity_controller.dart';
 import '../practice/practice_screen.dart';
 import '../profile/profile_screen.dart';
 import '../stats/stats_screen.dart';
@@ -15,12 +16,14 @@ class TrainingShell extends StatefulWidget {
     required this.repository,
     required this.clock,
     required this.sessionFactory,
+    required this.equityPuzzleFactory,
     required this.effect,
   });
 
   final CountingProgressRepository? repository;
   final Clock? clock;
   final CountingSessionFactory? sessionFactory;
+  final EquityPuzzleFactory? equityPuzzleFactory;
   final CountingEffect effect;
 
   @override
@@ -57,6 +60,7 @@ class _TrainingShellState extends State<TrainingShell> {
           TrainScreen(
             progress: _progress,
             sessionFactory: widget.sessionFactory,
+            equityPuzzleFactory: widget.equityPuzzleFactory,
             effect: widget.effect,
             active: _index == 0,
           ),

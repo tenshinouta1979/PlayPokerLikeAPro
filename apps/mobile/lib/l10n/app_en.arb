@@ -23,7 +23,7 @@
   "profileDescription": "Profile and training preferences will appear here.",
   "chapterOne": "Chapter 1 · Card counting",
   "chapterTwo": "Chapter 2 · Outs and equity",
-  "chapterTwoLocked": "Coming later in the training roadmap.",
+  "chapterTwoLocked": "Clear all Chapter 1 stages to unlock.",
   "stageMini": "10-card introduction",
   "stageHalf": "26-card challenge",
   "stageFull": "52-card mastery",
@@ -220,5 +220,264 @@
   "suitSpades": "Spades",
   "suitHearts": "Hearts",
   "suitDiamonds": "Diamonds",
-  "suitClubs": "Clubs"
+  "suitClubs": "Clubs",
+  "equityOutsStage": "2-1 · Counting outs",
+  "equityRuleStage": "2-2 · Rule of 2 and 4",
+  "equityComboStage": "2-3 · Combo draws",
+  "equityDirtyStage": "2-4 · Dirty outs",
+  "equitySelectMode": "Choose a training mode",
+  "equityPractice": "Practice",
+  "equityPracticeHint": "Show the street and unseen-card count.",
+  "equityExam": "Exam",
+  "equityExamHint": "Hide the HUD and solve without hints.",
+  "equityProgress": "[{current}/{total}]",
+  "@equityProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "equityFlopTurn": "Flop → Turn",
+  "equityFlopRiver": "Flop → River",
+  "equityTurnRiver": "Turn → River",
+  "equityHud": "{street} · {unseen} unseen",
+  "@equityHud": {
+    "placeholders": {
+      "street": {
+        "type": "String"
+      },
+      "unseen": {
+        "type": "int"
+      }
+    }
+  },
+  "equityBoard": "Community cards",
+  "equityUnknownCard": "Unrevealed community card",
+  "equityHero": "Your hand",
+  "equityOpponent": "Known opponent",
+  "drawFlush": "a flush",
+  "drawStraight": "a straight",
+  "drawCombo": "a straight or flush",
+  "equityCountOuts": "How many cards complete {draw} on the next street?",
+  "@equityCountOuts": {
+    "placeholders": {
+      "draw": {
+        "type": "String"
+      }
+    }
+  },
+  "equityCountClean": "How many clean outs complete {draw} and put you ahead on the next street?",
+  "@equityCountClean": {
+    "placeholders": {
+      "draw": {
+        "type": "String"
+      }
+    }
+  },
+  "equityHitNext": "What are the odds of completing {draw} on the next card?",
+  "@equityHitNext": {
+    "placeholders": {
+      "draw": {
+        "type": "String"
+      }
+    }
+  },
+  "equityCleanNext": "What are the odds of hitting a clean out for {draw} on the next card?",
+  "@equityCleanNext": {
+    "placeholders": {
+      "draw": {
+        "type": "String"
+      }
+    }
+  },
+  "equityHitRiver": "What are the odds of hitting at least one of your current outs for {draw} by the river?",
+  "@equityHitRiver": {
+    "placeholders": {
+      "draw": {
+        "type": "String"
+      }
+    }
+  },
+  "equityCleanRiver": "What are the odds of hitting at least one current clean out for {draw} by the river?",
+  "@equityCleanRiver": {
+    "placeholders": {
+      "draw": {
+        "type": "String"
+      }
+    }
+  },
+  "equityShowdownQuestion": "What is your showdown equity against this hand? A tie counts as half a win.",
+  "equityLock": "Lock answer",
+  "equityNext": "Next question",
+  "equitySeeResult": "See result",
+  "equityDecrease": "−1%",
+  "equityIncrease": "+1%",
+  "equityDecreaseOuts": "Remove one out",
+  "equityIncreaseOuts": "Add one out",
+  "equityOutsValue": "{count, plural, =1{1 out} other{{count} outs}}",
+  "@equityOutsValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "equityGrade": "Grade {grade}",
+  "@equityGrade": {
+    "placeholders": {
+      "grade": {
+        "type": "String"
+      }
+    }
+  },
+  "gradeS": "S",
+  "gradeA": "A",
+  "gradeB": "B",
+  "gradeC": "C",
+  "equityYourAnswer": "Your answer: {value}",
+  "@equityYourAnswer": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "equityExactAnswer": "Exact answer: {value}",
+  "@equityExactAnswer": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "equityExplanation": "How it works",
+  "equityOutsFormula": "There are {outs} distinct cards that complete the draw.",
+  "@equityOutsFormula": {
+    "placeholders": {
+      "outs": {
+        "type": "int"
+      }
+    }
+  },
+  "equityCleanFormula": "{total} draw outs − {dirty} dirty outs = {outs} clean outs.",
+  "@equityCleanFormula": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "dirty": {
+        "type": "int"
+      },
+      "outs": {
+        "type": "int"
+      }
+    }
+  },
+  "equityNextFormula": "{outs} outs ÷ {unseen} unseen cards = {exact}.",
+  "@equityNextFormula": {
+    "placeholders": {
+      "outs": {
+        "type": "int"
+      },
+      "unseen": {
+        "type": "int"
+      },
+      "exact": {
+        "type": "String"
+      }
+    }
+  },
+  "equityRiverFormula": "1 − ({misses}/{unseen} × {nextMisses}/{nextUnseen}) = {exact}.",
+  "@equityRiverFormula": {
+    "placeholders": {
+      "misses": {
+        "type": "int"
+      },
+      "unseen": {
+        "type": "int"
+      },
+      "nextMisses": {
+        "type": "int"
+      },
+      "nextUnseen": {
+        "type": "int"
+      },
+      "exact": {
+        "type": "String"
+      }
+    }
+  },
+  "equityShowdownFormula": "({wins} wins + {ties} ties ÷ 2) ÷ {trials} runouts = {exact}.",
+  "@equityShowdownFormula": {
+    "placeholders": {
+      "wins": {
+        "type": "int"
+      },
+      "ties": {
+        "type": "int"
+      },
+      "trials": {
+        "type": "int"
+      },
+      "exact": {
+        "type": "String"
+      }
+    }
+  },
+  "equityRuleEstimate": "Rule of {factor}: {outs} × {factor}% ≈ {estimate}.",
+  "@equityRuleEstimate": {
+    "placeholders": {
+      "factor": {
+        "type": "int"
+      },
+      "outs": {
+        "type": "int"
+      },
+      "estimate": {
+        "type": "String"
+      }
+    }
+  },
+  "equityZeroOuts": "There are no current outs to hit.",
+  "equityGroups": "Straight only: {straight} · Flush only: {flush} · Both: {both}",
+  "@equityGroups": {
+    "placeholders": {
+      "straight": {
+        "type": "int"
+      },
+      "flush": {
+        "type": "int"
+      },
+      "both": {
+        "type": "int"
+      }
+    }
+  },
+  "equityViewOuts": "View out cards",
+  "equityDirtyCard": "{card} (dirty)",
+  "@equityDirtyCard": {
+    "placeholders": {
+      "card": {
+        "type": "String"
+      }
+    }
+  },
+  "equityDirtyNote": "A dirty out completes your draw but still leaves the known opponent ahead or tied on that street.",
+  "equityResultTitle": "Equity stage complete",
+  "equityResultBreakdown": "Within the top grade on {count} of {total} questions.",
+  "@equityResultBreakdown": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "equityEnergyHint": "A grade C answer costs one heart."
 }

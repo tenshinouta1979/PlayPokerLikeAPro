@@ -4,6 +4,8 @@ import 'package:poker_engine/poker_engine.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import '../shared/card_text.dart';
+import '../shared/playing_card.dart';
 import 'counting_controller.dart';
 import 'counting_progress.dart';
 import 'counting_text.dart';
@@ -176,7 +178,7 @@ class _GameBoard extends StatelessWidget {
                             label: text.opponentHand,
                             cards: List.generate(
                               session.opponentHandSize,
-                              (_) => const _CardFace(),
+                              (_) => const PlayingCard(),
                             ),
                           ),
                           Padding(
@@ -200,7 +202,7 @@ class _GameBoard extends StatelessWidget {
                                             child: Text(text.emptyDiscard),
                                           ),
                                         )
-                                      : _CardFace(
+                                      : PlayingCard(
                                           key: ValueKey(session.discardTop),
                                           card: session.discardTop,
                                         ),
@@ -212,7 +214,7 @@ class _GameBoard extends StatelessWidget {
                             label: text.playerHand,
                             cards: [
                               for (final card in session.playerHand)
-                                _CardFace(
+                                PlayingCard(
                                   key: ValueKey(card),
                                   card: card,
                                   onTap: discarding
@@ -271,69 +273,6 @@ class _HandRow extends StatelessWidget {
       ),
     ],
   );
-}
-
-class _CardFace extends StatelessWidget {
-  const _CardFace({super.key, this.card, this.onTap});
-  final Card? card;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = AppLocalizations.of(context);
-    final label = card == null ? text.hiddenCard : cardLabel(text, card!);
-    final visibleColor = switch (card?.suit) {
-      Suit.hearts || Suit.diamonds => AppTheme.negative,
-      _ => Colors.white,
-    };
-    final suit = switch (card?.suit) {
-      Suit.spades => '♠',
-      Suit.hearts => '♥',
-      Suit.diamonds => '♦',
-      Suit.clubs => '♣',
-      null => '',
-    };
-    final border = BorderRadius.circular(10);
-    return Semantics(
-      label: onTap == null ? label : text.discardCard(label),
-      button: onTap != null,
-      child: Material(
-        color: AppTheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: border,
-          side: BorderSide(
-            color: onTap != null
-                ? AppTheme.gold
-                : Theme.of(context).colorScheme.outline,
-          ),
-        ),
-        child: InkWell(
-          borderRadius: border,
-          onTap: onTap,
-          child: ExcludeSemantics(
-            child: SizedBox(
-              width: 62,
-              height: 84,
-              child: Center(
-                child: card == null
-                    ? const Icon(Icons.style_outlined, color: AppTheme.gold)
-                    : Text(
-                        '${card!.rank.value == 10 ? '10' : card!.rank.symbol}\n$suit',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: visibleColor,
-                          fontWeight: FontWeight.bold,
-                          height: 1.15,
-                          fontSize: 21,
-                        ),
-                      ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _QuizPane extends StatelessWidget {
