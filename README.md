@@ -1,6 +1,6 @@
 # PokerMind Pro
 
-An offline poker training engine with an English-first mobile app for Android and iOS. Chapters 1 and 2 are playable.
+An offline poker training engine with an English-first mobile app for Android and iOS. Chapters 1 and 2 and the AI practice table are playable.
 
 | Location | Responsibility |
 | --- | --- |
@@ -45,3 +45,9 @@ flutter run
 - Clear all three counting stages to unlock Chapter 2. Its four lessons cover counting outs, the Rule of 2 and 4, combo draws, and dirty outs/known-opponent equity. Practice shows the street and unseen-card count; Exam hides the hint. Both modes have ten questions and save the best grade.
 - Probability guesses earn S/A/B within 3/6/10 percentage points, respectively, otherwise C. Out counts earn S for an exact answer, A for being one away, otherwise C. Each C answer costs one heart; an active lesson can finish at zero. The ten grades are averaged (S/A/B/C = 3/2/1/0), with stage thresholds of 2.7/2/1 for S/A/B. A stage grade of B or better unlocks the next lesson.
 - A flop draw has 47 unseen cards and a turn draw has 46 before any opponent hole cards are known. Two-card hit questions ask about hitting any of today's outs, not backdoor draws or showdown wins. Known-opponent equity enumerates every remaining board and counts a tie as half a win. The catalog accepts curated puzzles and generates more from hand templates with seeded shuffling and suit variations.
+
+## Practice: AI Table
+
+- Play offline six-max No-Limit Hold’em with 50/100 blinds and 10,000 chips per seat. Nit, TAG, LAG, Station, and Maniac use their existing profiles and estimate equity with seeded Monte Carlo without seeing opponents’ hole cards. The dealer button rotates between hands; busted seats sit out until rebought. Stacks and hand history last for the current table session.
+- The optional HUD shows estimated showdown equity against random live opponents, call pot odds (call ÷ [pot + call]), and next-card hand improvements on the flop and turn. Board-only improvements are not counted, and outs are not guaranteed winners. The result sheet awards main and side pots, shows any uncalled refunds, and reviews each decision with a simplified EV model. It flags folds when checking was free or when estimated equity exceeded the pot odds by at least five percentage points.
+- Bot decisions and hero analysis use Flutter's `compute` on native platforms. On web, where `compute` runs on the main event loop, the same bounded simulations are used.

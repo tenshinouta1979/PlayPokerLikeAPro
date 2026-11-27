@@ -127,7 +127,13 @@ final class BotDecisionEngine {
   }
 }
 
-enum CoachCode { ok, missedValue, negativeEvCall }
+enum CoachCode {
+  ok,
+  missedValue,
+  negativeEvCall,
+  foldWhenCheckAvailable,
+  foldAbovePotOdds,
+}
 
 final class CoachFeedback {
   const CoachFeedback._(this.code, this.modeledEv, this.requiredEquity);
@@ -138,19 +144,30 @@ final class CoachFeedback {
 
 abstract final class EvCoach {
   /// [risk] is additional chips committed by the action; [pot] is the pot
-  /// before committing those chips. This is a simplified showdown model.
+  /// before committing those chips. On a fold, [toCall] is what calling would
+  /// have cost. This is a simplified showdown model.
   static CoachFeedback evaluate({
     required ActionType action,
     required double equity,
     required int pot,
     required int risk,
+    int toCall = 0,
   }) {
     _probability(equity, 'equity');
     RangeError.checkNotNegative(pot, 'pot');
     RangeError.checkNotNegative(risk, 'risk');
+    RangeError.checkNotNegative(toCall, 'toCall');
+    if (action == ActionType.fold) {
+      final odds = PokerOdds.potOdds(pot, toCall);
+      final code = toCall == 0
+          ? CoachCode.foldWhenCheckAvailable
+          : equity >= odds + .05
+              ? CoachCode.foldAbovePotOdds
+              : CoachCode.ok;
+      return CoachFeedback._(code, 0, odds);
+    }
     final odds = action == ActionType.call ? PokerOdds.potOdds(pot, risk) : 0.0;
-    final ev =
-        action == ActionType.fold ? 0.0 : equity * pot - (1 - equity) * risk;
+    final ev = equity * pot - (1 - equity) * risk;
     final smallBet = (action == ActionType.bet || action == ActionType.raise) &&
         risk * 10 < pot;
     final code = action == ActionType.call && equity < odds

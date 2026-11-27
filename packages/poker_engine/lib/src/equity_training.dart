@@ -80,23 +80,30 @@ final class EquityPuzzle {
       throw ArgumentError('Known cards must be distinct.');
     }
 
-    final before = _made([...hero, ...board]);
+    final before = _drawRanks([...hero, ...board]);
     final outs = <DrawOut>[];
     for (final card
         in Card.standardDeck.where((card) => !known.contains(card))) {
       final nextBoard = [...board, card];
-      final newDraws = _made([...hero, ...nextBoard]) & ~before;
-      final straight = newDraws & 1 != 0 && draw != DrawKind.flush;
-      final flush = newDraws & 2 != 0 && draw != DrawKind.straight;
+      final best = scoreDisjointHands(hero, nextBoard);
+      if (nextBoard.length == 5 &&
+          best == scoreDisjointHands(const [], nextBoard)) continue;
+      final community = _drawRanks(nextBoard);
+      final made = _drawRanks([...hero, ...nextBoard]);
+      final straight = before.straight == 0 &&
+          made.straight > community.straight &&
+          draw != DrawKind.flush;
+      final flush = before.flush == 0 &&
+          made.flush > community.flush &&
+          draw != DrawKind.straight;
       if (!straight && !flush) continue;
       final group = straight && flush
           ? DrawGroup.both
           : straight
               ? DrawGroup.straight
               : DrawGroup.flush;
-      final dirty = opponent != null &&
-          scoreDisjointHands(opponent, nextBoard) >=
-              scoreDisjointHands(hero, nextBoard);
+      final dirty =
+          opponent != null && scoreDisjointHands(opponent, nextBoard) >= best;
       outs.add(DrawOut._(card, group, dirty));
     }
     final unseen = 52 - known.length;
@@ -166,17 +173,28 @@ final class EquityPuzzle {
   }
 }
 
-int _made(List<Card> cards) {
-  final suits = List<int>.filled(4, 0);
+({int straight, int flush}) _drawRanks(List<Card> cards) {
+  final suitMasks = List<int>.filled(4, 0);
+  final suitCounts = List<int>.filled(4, 0);
   var ranks = 0;
   for (final card in cards) {
-    suits[card.suit.index]++;
+    suitCounts[card.suit.index]++;
+    suitMasks[card.suit.index] |= 1 << card.rank.value;
     ranks |= 1 << card.rank.value;
   }
+  var flush = 0;
+  for (var i = 0; i < suitCounts.length; i++) {
+    if (suitCounts[i] < 5) continue;
+    flush = suitMasks[i];
+    for (var extra = suitCounts[i] - 5; extra > 0; extra--) {
+      flush &= flush - 1;
+    }
+  }
   ranks |= (ranks >> 13) & 2;
-  final straight = Iterable.generate(10, (i) => i + 1)
-      .any((low) => (ranks >> low) & 31 == 31);
-  return (straight ? 1 : 0) | (suits.any((count) => count >= 5) ? 2 : 0);
+  for (var high = Rank.ace.value; high >= 5; high--) {
+    if ((ranks >> (high - 4)) & 31 == 31) return (straight: high, flush: flush);
+  }
+  return (straight: 0, flush: flush);
 }
 
 final class PuzzleAnswer {

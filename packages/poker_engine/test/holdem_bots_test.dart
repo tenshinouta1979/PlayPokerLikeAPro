@@ -124,6 +124,19 @@ void main() {
     expect(fold.view().seats.map((seat) => seat.stack), [99, 21]);
   });
 
+  test('one survivor receives a single pot from unequal contributions', () {
+    final hand = HoldemHand(
+        stacks: [1000, 1000, 1000], button: 0, smallBlind: 50, bigBlind: 100);
+    hand.act(0, const PlayerAction.call());
+    hand.act(1, const PlayerAction.fold());
+    hand.act(2, const PlayerAction.check());
+    hand.act(2, const PlayerAction.check());
+    hand.act(0, const PlayerAction.fold());
+    final award = hand.view().awards.single;
+    expect(award.isRefund, isFalse);
+    expect(award.shares, {2: 250});
+  });
+
   test('seeded bots finish hands legally across seat counts and conserve chips',
       () {
     expect(BotProfile.nit.openingRange.fraction, closeTo(.10, .01));
@@ -186,6 +199,56 @@ void main() {
     final action =
         BotDecisionEngine(seed: 3).decide(hand.view(viewer: 2), permissive);
     expect(action.type, ActionType.fold);
+  });
+
+  test('bots never fold when checking is free', () {
+    for (var seed = 0; seed < 16; seed++) {
+      final hand = HoldemHand(
+          stacks: [1000, 1000],
+          button: 0,
+          smallBlind: 50,
+          bigBlind: 100,
+          seed: seed);
+      hand.act(0, const PlayerAction.call());
+      for (final style in BotStyle.values) {
+        final preflop = hand.view(viewer: 1);
+        expect(preflop.actions!.canCheck, isTrue);
+        expect(
+            BotDecisionEngine(seed: seed)
+                .decide(preflop, BotProfile.preset(style), equityIterations: 16)
+                .type,
+            isNot(ActionType.fold));
+      }
+      hand.act(1, const PlayerAction.check());
+      for (final style in BotStyle.values) {
+        final flop = hand.view(viewer: 1);
+        expect(flop.street, BettingStreet.flop);
+        expect(flop.actions!.canCheck, isTrue);
+        expect(
+            BotDecisionEngine(seed: seed)
+                .decide(flop, BotProfile.preset(style), equityIterations: 16)
+                .type,
+            isNot(ActionType.fold));
+      }
+    }
+  });
+
+  test('coach flags free folds and folds comfortably above call pot odds', () {
+    CoachFeedback fold(double equity, int toCall) => EvCoach.evaluate(
+          action: ActionType.fold,
+          equity: equity,
+          pot: 200,
+          risk: 0,
+          toCall: toCall,
+        );
+    expect(fold(.718, 0).code, CoachCode.foldWhenCheckAvailable);
+    expect(fold(0, 0).code, CoachCode.foldWhenCheckAvailable);
+    final strong = fold(.4, 100);
+    expect(strong.code, CoachCode.foldAbovePotOdds);
+    expect(strong.requiredEquity, closeTo(1 / 3, 1e-12));
+    expect(strong.modeledEv, 0);
+    expect(fold(.37, 100).code, CoachCode.ok);
+    expect(fold(.18, 100).code, CoachCode.ok);
   });
 
   test('coach returns localizable codes and numerical EV instead of prose', () {

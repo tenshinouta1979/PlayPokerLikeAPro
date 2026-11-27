@@ -16,7 +16,7 @@
     }
   },
   "practiceTitle": "Practice table",
-  "practiceDescription": "Work on odds, hand ranges, and decisions against bots. Practice screens are not yet connected.",
+  "practiceDescription": "Play an offline Hold’em match against five AI opponents.",
   "statsTitle": "Training stats",
   "statsDescription": "Progress and hand reviews will appear here once training is connected.",
   "profileTitle": "Your profile",
@@ -479,5 +479,153 @@
       }
     }
   },
-  "equityEnergyHint": "A grade C answer costs one heart."
+  "equityEnergyHint": "A grade C answer costs one heart.",
+  "botTableTitle": "AI Table",
+  "botTableEntry": "Six-max No-Limit Hold’em · 10,000 chips",
+  "botHand": "Hand {number}",
+  "@botHand": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "botBlinds": "Blinds {small}/{big}",
+  "@botBlinds": {
+    "placeholders": {
+      "small": {
+        "type": "int"
+      },
+      "big": {
+        "type": "int"
+      }
+    }
+  },
+  "botNit": "Nit",
+  "botTag": "TAG",
+  "botLag": "LAG",
+  "botStation": "Station",
+  "botManiac": "Maniac",
+  "botHero": "You",
+  "botButton": "Button",
+  "botSmallBlind": "Small blind",
+  "botBigBlind": "Big blind",
+  "botUtg": "Under the gun",
+  "botHijack": "Hijack",
+  "botCutoff": "Cutoff",
+  "botSittingOut": "Sitting out",
+  "botPot": "Pot: {chips}",
+  "@botPot": {
+    "placeholders": {
+      "chips": {
+        "type": "String"
+      }
+    }
+  },
+  "botPreflop": "Preflop",
+  "botFlop": "Flop",
+  "botTurn": "Turn",
+  "botRiver": "River",
+  "botComplete": "Hand complete",
+  "botFold": "Fold",
+  "botCheck": "Check",
+  "botCall": "Call {chips}",
+  "@botCall": {
+    "placeholders": {
+      "chips": {
+        "type": "String"
+      }
+    }
+  },
+  "botBet": "Bet",
+  "botRaise": "Raise",
+  "botBetTo": "Bet to {chips}",
+  "@botBetTo": {
+    "placeholders": {
+      "chips": {
+        "type": "String"
+      }
+    }
+  },
+  "botRaiseTo": "Raise to {chips}",
+  "@botRaiseTo": {
+    "placeholders": {
+      "chips": {
+        "type": "String"
+      }
+    }
+  },
+  "botAllIn": "All-in",
+  "botPotShortcut": "{amount}% pot",
+  "@botPotShortcut": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "botCancelSizing": "Cancel sizing",
+  "botHudShow": "Show coach HUD",
+  "botHudHide": "Hide coach HUD",
+  "botHudOn": "HUD on",
+  "botHudOff": "HUD off",
+  "botEquity": "Equity",
+  "botPotOdds": "Pot odds",
+  "botOuts": "Outs",
+  "botHudNote": "Equity assumes random live opponents. Outs are next-card improvements using your hand, not the board alone or guaranteed winners.",
+  "botNoValue": "—",
+  "botThinking": "Opponents are playing…",
+  "botCalculating": "Estimating your equity…",
+  "botYourTurn": "Your turn",
+  "botTryAgain": "Couldn’t calculate the turn. Try again.",
+  "botResult": "Hand result & coach",
+  "botReview": "Review hand",
+  "botNextHand": "Next hand",
+  "botRebuy": "Rebuy busted seats & deal",
+  "botReset": "Reset stacks & deal",
+  "botMainPot": "Main pot",
+  "botSidePot": "Side pot {number}",
+  "@botSidePot": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "botRefund": "Uncalled chips returned",
+  "botShare": "{player}: {chips}",
+  "@botShare": {
+    "placeholders": {
+      "player": {
+        "type": "String"
+      },
+      "chips": {
+        "type": "String"
+      }
+    }
+  },
+  "botShowdown": "Showdown",
+  "botFeedback": "Decision review",
+  "botNoDecisions": "You had no decisions this hand.",
+  "botCoachOk": "No issue flagged by the simplified equity check.",
+  "botCoachValue": "Possible missed value: consider a larger bet with strong equity.",
+  "botCoachNegative": "Negative-EV call: your estimated equity was below the required pot odds.",
+  "botCoachFreeFold": "Checking was free. You could have stayed in without committing chips.",
+  "botCoachHighEquityFold": "You folded with estimated equity at least 5 percentage points above the pot odds.",
+  "botCoachEquity": "Estimated equity: {equity}",
+  "@botCoachEquity": {
+    "placeholders": {
+      "equity": {
+        "type": "String"
+      }
+    }
+  },
+  "botCoachOdds": "Needed to call: {odds}",
+  "@botCoachOdds": {
+    "placeholders": {
+      "odds": {
+        "type": "String"
+      }
+    }
+  }
 }

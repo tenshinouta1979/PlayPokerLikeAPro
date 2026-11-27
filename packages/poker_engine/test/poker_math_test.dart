@@ -71,6 +71,31 @@ void main() {
         contains(DirtyOutReason.opponentAheadOrTied));
   });
 
+  test('outs exclude flop and turn rank groups made only by the board', () {
+    final pocketEights = OutsCalculator.calculate(
+        hero: cards('8d 8s'), board: cards('4s 9d 5d'));
+    expect(pocketEights.outs.map((out) => out.card),
+        unorderedEquals(cards('8h 8c')));
+    expect(pocketEights.nextCardHitProbability, closeTo(2 / 47, 1e-12));
+
+    final overcards = OutsCalculator.calculate(
+        hero: cards('As Kd'), board: cards('9h 5s 2d'));
+    expect(overcards.outs.map((out) => out.card),
+        unorderedEquals(cards('Ah Ad Ac Ks Kh Kc')));
+
+    final pairedTurn = OutsCalculator.calculate(
+        hero: cards('Qs Jc'), board: cards('9s 9d 4h 2c'));
+    expect(pairedTurn.outs.map((out) => out.card),
+        unorderedEquals(cards('Qh Qd Qc Js Jh Jd')));
+  });
+
+  test('a board pair can still give hero a private full house', () {
+    final result = OutsCalculator.calculate(
+        hero: cards('8d 8s'), board: cards('8c 4s 9d'));
+    expect(result.outs.map((out) => out.card),
+        unorderedEquals(cards('8h 4h 4d 4c 9s 9h 9c')));
+  });
+
   test(
       'exact equity removes opponent blockers and counts wins, ties and losses',
       () {
