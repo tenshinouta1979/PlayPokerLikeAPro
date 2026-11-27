@@ -33,6 +33,36 @@ void main() {
     expect(puzzle.explanation.countIn(DrawGroup.flush), 7);
   });
 
+  test('turn straight puzzles ignore a river that only completes the board',
+      () {
+    EquityPuzzle puzzle(String hero) => EquityPuzzle(
+          stage: EquityStage.comboDraws,
+          question: EquityQuestion.outsCount,
+          draw: DrawKind.straight,
+          hero: _cards(hero),
+          board: _cards('5s 6d 7c 8h'),
+        );
+    final boardOnly = puzzle('Ac Kd');
+    expect(boardOnly.explanation.outs, isEmpty);
+    expect(boardOnly.exactAnswer, 0);
+    final higherStraight = puzzle('Th Ac');
+    expect(higherStraight.explanation.outs.map((out) => out.card),
+        unorderedEquals(_cards('9s 9h 9d 9c')));
+  });
+
+  test('turn flush puzzles ignore board flushes and already-made flushes', () {
+    EquityPuzzle puzzle(String hero, String board) => EquityPuzzle(
+          stage: EquityStage.comboDraws,
+          question: EquityQuestion.outsCount,
+          draw: DrawKind.flush,
+          hero: _cards(hero),
+          board: _cards(board),
+        );
+    expect(puzzle('As Kc', 'Ah Kh 8h 4h').exactAnswer, 0);
+    expect(puzzle('Jh Kc', 'Ah Kh 8h 4h').exactAnswer, 0);
+    expect(puzzle('Jh Kc', 'Ah Kh 8h 4s').exactAnswer, 9);
+  });
+
   test('a known opponent blocks unseen cards and can turn an out dirty', () {
     final puzzle = EquityPuzzle(
       stage: EquityStage.dirtyOuts,

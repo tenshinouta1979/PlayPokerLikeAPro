@@ -201,6 +201,56 @@ void main() {
     expect(action.type, ActionType.fold);
   });
 
+  test('bots never fold when checking is free', () {
+    for (var seed = 0; seed < 16; seed++) {
+      final hand = HoldemHand(
+          stacks: [1000, 1000],
+          button: 0,
+          smallBlind: 50,
+          bigBlind: 100,
+          seed: seed);
+      hand.act(0, const PlayerAction.call());
+      for (final style in BotStyle.values) {
+        final preflop = hand.view(viewer: 1);
+        expect(preflop.actions!.canCheck, isTrue);
+        expect(
+            BotDecisionEngine(seed: seed)
+                .decide(preflop, BotProfile.preset(style), equityIterations: 16)
+                .type,
+            isNot(ActionType.fold));
+      }
+      hand.act(1, const PlayerAction.check());
+      for (final style in BotStyle.values) {
+        final flop = hand.view(viewer: 1);
+        expect(flop.street, BettingStreet.flop);
+        expect(flop.actions!.canCheck, isTrue);
+        expect(
+            BotDecisionEngine(seed: seed)
+                .decide(flop, BotProfile.preset(style), equityIterations: 16)
+                .type,
+            isNot(ActionType.fold));
+      }
+    }
+  });
+
+  test('coach flags free folds and folds comfortably above call pot odds', () {
+    CoachFeedback fold(double equity, int toCall) => EvCoach.evaluate(
+          action: ActionType.fold,
+          equity: equity,
+          pot: 200,
+          risk: 0,
+          toCall: toCall,
+        );
+    expect(fold(.718, 0).code, CoachCode.foldWhenCheckAvailable);
+    expect(fold(0, 0).code, CoachCode.foldWhenCheckAvailable);
+    final strong = fold(.4, 100);
+    expect(strong.code, CoachCode.foldAbovePotOdds);
+    expect(strong.requiredEquity, closeTo(1 / 3, 1e-12));
+    expect(strong.modeledEv, 0);
+    expect(fold(.37, 100).code, CoachCode.ok);
+    expect(fold(.18, 100).code, CoachCode.ok);
+  });
+
   test('coach returns localizable codes and numerical EV instead of prose', () {
     final bad = EvCoach.evaluate(
         action: ActionType.call, equity: .18, pot: 200, risk: 100);

@@ -106,17 +106,20 @@ class BotTableResult extends StatelessWidget {
                           Text(
                             feedbackText(text, review.feedback.code),
                             style: TextStyle(
-                              color:
-                                  review.feedback.code ==
-                                      CoachCode.negativeEvCall
-                                  ? AppTheme.negative
-                                  : null,
+                              color: switch (review.feedback.code) {
+                                CoachCode.negativeEvCall ||
+                                CoachCode.foldWhenCheckAvailable ||
+                                CoachCode.foldAbovePotOdds => AppTheme.negative,
+                                _ => null,
+                              },
                             ),
                           ),
                           Text(
                             text.botCoachEquity(equity(text, review.equity)),
                           ),
-                          if (review.play.action.type == ActionType.call)
+                          if (review.play.action.type == ActionType.call ||
+                              (review.play.action.type == ActionType.fold &&
+                                  review.feedback.requiredEquity > 0))
                             Text(
                               text.botCoachOdds(
                                 equity(text, review.feedback.requiredEquity),

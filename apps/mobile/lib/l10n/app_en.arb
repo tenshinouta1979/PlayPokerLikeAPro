@@ -572,7 +572,7 @@
   "botEquity": "Equity",
   "botPotOdds": "Pot odds",
   "botOuts": "Outs",
-  "botHudNote": "Equity assumes random live opponents. Outs are next-card hand improvements, not guaranteed winners.",
+  "botHudNote": "Equity assumes random live opponents. Outs are next-card improvements using your hand, not the board alone or guaranteed winners.",
   "botNoValue": "—",
   "botThinking": "Opponents are playing…",
   "botCalculating": "Estimating your equity…",
@@ -610,6 +610,8 @@
   "botCoachOk": "No issue flagged by the simplified equity check.",
   "botCoachValue": "Possible missed value: consider a larger bet with strong equity.",
   "botCoachNegative": "Negative-EV call: your estimated equity was below the required pot odds.",
+  "botCoachFreeFold": "Checking was free. You could have stayed in without committing chips.",
+  "botCoachHighEquityFold": "You folded with estimated equity at least 5 percentage points above the pot odds.",
   "botCoachEquity": "Estimated equity: {equity}",
   "@botCoachEquity": {
     "placeholders": {

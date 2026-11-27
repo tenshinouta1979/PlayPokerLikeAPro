@@ -267,6 +267,7 @@ final class BotTableSession {
       equity: analysis.equity,
       pot: hand.pot,
       risk: risk,
+      toCall: hand.actions!.toCall,
     );
     final play = _act(action, update: false);
     _review.add(HeroReview._(play, analysis.equity, feedback));

@@ -56,7 +56,7 @@ final class OutsResult {
 
 abstract final class OutsCalculator {
   /// Counts cards that improve the best-hand category, or specifically reach
-  /// [targetCategory]. A kicker-only improvement is not an out.
+  /// [targetCategory]. Kicker-only and board-only improvements are not outs.
   static OutsResult calculate({
     required List<Card> hero,
     required List<Card> board,
@@ -74,9 +74,20 @@ abstract final class OutsCalculator {
       final heroScore = scoreDisjointHands(hero, next);
       final category = heroScore >> 20;
       if (category <= initial ||
-          (targetCategory != null && category != targetCategory.index)) {
+          (targetCategory != null && category != targetCategory.index) ||
+          (next.length == 5 &&
+              heroScore == scoreDisjointHands(const [], next))) {
         continue;
       }
+      final rankGroup = switch (HandCategory.values[category]) {
+        HandCategory.pair ||
+        HandCategory.twoPair ||
+        HandCategory.threeOfAKind ||
+        HandCategory.fourOfAKind =>
+          true,
+        _ => false,
+      };
+      if (rankGroup && !hero.any((hole) => hole.rank == card.rank)) continue;
       final reasons = <DirtyOutReason>{};
       if (opponents.isNotEmpty) {
         if (opponents

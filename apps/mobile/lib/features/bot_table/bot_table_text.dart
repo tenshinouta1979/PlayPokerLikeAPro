@@ -56,4 +56,6 @@ String feedbackText(AppLocalizations text, CoachCode code) => switch (code) {
   CoachCode.ok => text.botCoachOk,
   CoachCode.missedValue => text.botCoachValue,
   CoachCode.negativeEvCall => text.botCoachNegative,
+  CoachCode.foldWhenCheckAvailable => text.botCoachFreeFold,
+  CoachCode.foldAbovePotOdds => text.botCoachHighEquityFold,
 };

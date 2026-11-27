@@ -8,6 +8,48 @@ import 'package:poker_mind_pro/l10n/generated/app_localizations.dart';
 import 'package:poker_mind_pro/theme/app_theme.dart';
 
 void main() {
+  testWidgets('review explains why folding rather than checking was a mistake', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    late BotTableController controller;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: BotTableScreen(
+          createController: () => controller = BotTableController(
+            seed: 15,
+            move: (turn) => SynchronousFuture(decideBotTableTurn(turn)),
+            analyze: (turn) => SynchronousFuture(analyzeBotTableHero(turn)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final call = controller.view.legal!.toCall;
+    await tester.tap(find.widgetWithText(FilledButton, 'Call $call'));
+    await tester.pumpAndSettle();
+    expect(controller.view.street, BettingStreet.flop);
+    expect(find.widgetWithText(FilledButton, 'Check'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Fold'));
+    await tester.pumpAndSettle();
+    expect(find.text('Flop · Fold'), findsOneWidget);
+    expect(
+      find.text(
+        'Checking was free. You could have stayed in without committing chips.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      controller.session.history.single.review.last.feedback.code,
+      CoachCode.foldWhenCheckAvailable,
+    );
+  });
+
   testWidgets(
     'hero sees pot odds, can size a raise and review a finished hand',
     (tester) async {
