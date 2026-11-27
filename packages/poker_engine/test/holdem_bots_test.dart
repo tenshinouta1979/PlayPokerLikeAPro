@@ -124,6 +124,19 @@ void main() {
     expect(fold.view().seats.map((seat) => seat.stack), [99, 21]);
   });
 
+  test('one survivor receives a single pot from unequal contributions', () {
+    final hand = HoldemHand(
+        stacks: [1000, 1000, 1000], button: 0, smallBlind: 50, bigBlind: 100);
+    hand.act(0, const PlayerAction.call());
+    hand.act(1, const PlayerAction.fold());
+    hand.act(2, const PlayerAction.check());
+    hand.act(2, const PlayerAction.check());
+    hand.act(0, const PlayerAction.fold());
+    final award = hand.view().awards.single;
+    expect(award.isRefund, isFalse);
+    expect(award.shares, {2: 250});
+  });
+
   test('seeded bots finish hands legally across seat counts and conserve chips',
       () {
     expect(BotProfile.nit.openingRange.fraction, closeTo(.10, .01));

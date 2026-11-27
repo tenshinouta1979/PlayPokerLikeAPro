@@ -25,6 +25,9 @@ void main() {
         await tester.tap(find.widgetWithText(NavigationDestination, tab));
         await tester.pumpAndSettle();
         expect(find.text(title).hitTestable(), findsOneWidget);
+        if (tab == 'Practice') {
+          expect(find.text('AI Table').hitTestable(), findsOneWidget);
+        }
       }
     },
   );

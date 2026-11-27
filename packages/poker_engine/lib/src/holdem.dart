@@ -246,10 +246,20 @@ final class HoldemHand {
 
   void _settle() {
     _street = BettingStreet.complete;
+    if (!_showdown) {
+      final ordered = List.generate(_seats.length, (i) => i)
+        ..sort(
+            (a, b) => _seats[b].contribution.compareTo(_seats[a].contribution));
+      final highest = ordered.first;
+      final refund =
+          _seats[highest].contribution - _seats[ordered[1]].contribution;
+      _award(_pot - refund, [_seats.indexOf(_live.single)]);
+      if (refund > 0) _award(refund, [highest], refund: true);
+      return;
+    }
     final ranks = <int, int>{
-      if (_showdown)
-        for (var i = 0; i < _seats.length; i++)
-          if (!_seats[i].folded) i: scoreDisjointHands(_seats[i].cards, _board),
+      for (var i = 0; i < _seats.length; i++)
+        if (!_seats[i].folded) i: scoreDisjointHands(_seats[i].cards, _board),
     };
     final levels = _seats.map((seat) => seat.contribution).toSet().toList()
       ..sort();
@@ -267,12 +277,8 @@ final class HoldemHand {
         continue;
       }
       final eligible = involved.where((i) => !_seats[i].folded).toList();
-      if (!_showdown) {
-        _award(amount, [_seats.indexOf(_live.single)]);
-      } else {
-        final best = eligible.map((i) => ranks[i]!).reduce(max);
-        _award(amount, eligible.where((i) => ranks[i] == best).toList());
-      }
+      final best = eligible.map((i) => ranks[i]!).reduce(max);
+      _award(amount, eligible.where((i) => ranks[i] == best).toList());
     }
   }
 
