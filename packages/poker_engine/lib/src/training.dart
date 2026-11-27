@@ -14,20 +14,38 @@ final class CardTarget {
   bool matches(Card card) => rank == card.rank || suit == card.suit;
 }
 
-final class CountRemainingQuiz {
+sealed class CountingQuiz {
+  int get answerIndex;
+  int get choiceCount;
+  CardTarget get reviewTarget;
+}
+
+final class CountRemainingQuiz extends CountingQuiz {
   CountRemainingQuiz._(this.target, this.answer, List<int> choices)
       : choices = List.unmodifiable(choices);
   final CardTarget target;
   final int answer;
   final List<int> choices;
+  @override
+  int get answerIndex => choices.indexOf(answer);
+  @override
+  int get choiceCount => choices.length;
+  @override
+  CardTarget get reviewTarget => target;
 }
 
-final class MostLikelyQuiz {
+final class MostLikelyQuiz extends CountingQuiz {
   MostLikelyQuiz._(this.answer, List<CardTarget> choices, this.probability)
       : choices = List.unmodifiable(choices);
   final CardTarget answer;
   final List<CardTarget> choices;
   final double probability;
+  @override
+  int get answerIndex => choices.indexOf(answer);
+  @override
+  int get choiceCount => choices.length;
+  @override
+  CardTarget get reviewTarget => answer;
 }
 
 final class QuizGenerator {
@@ -80,9 +98,15 @@ final class QuizGenerator {
     return candidates[_random.nextInt(candidates.length)];
   }
 
-  MostLikelyQuiz mostLikely(Iterable<Card> visible) {
+  MostLikelyQuiz mostLikely(Iterable<Card> visible) =>
+      mostLikelyOrNull(visible) ??
+      (throw StateError('Not enough distinct likelihood choices.'));
+
+  MostLikelyQuiz? mostLikelyOrNull(Iterable<Card> visible,
+      {int minChoices = 2}) {
+    RangeError.checkValueInInterval(minChoices, 2, 4, 'minChoices');
     final unseen = _unseen(visible);
-    if (unseen.length < 2) throw StateError('Two hidden cards are required.');
+    if (unseen.length < 2) return null;
     final counts = {
       for (final target in _targets) target: unseen.where(target.matches).length
     };
@@ -98,7 +122,7 @@ final class QuizGenerator {
         if (count == 0 || count != largest) continue;
         final lower = group.where((other) => counts[other]! < count).toList()
           ..shuffle(_random);
-        if (lower.isEmpty) continue;
+        if (lower.length < minChoices - 1) continue;
         final choices = [target, ...lower.take(3)]..shuffle(_random);
         final misses = unseen.length - count;
         final probability =
@@ -106,8 +130,7 @@ final class QuizGenerator {
         candidates.add(MostLikelyQuiz._(target, choices, probability));
       }
     }
-    if (candidates.isEmpty)
-      throw StateError('Not enough distinct likelihood choices.');
+    if (candidates.isEmpty) return null;
     final maxChoices =
         candidates.map((quiz) => quiz.choices.length).reduce(max);
     final best =
