@@ -2,6 +2,8 @@ library;
 
 export 'src/cards.dart';
 export 'src/training.dart';
+export 'src/counting_session.dart';
+export 'src/energy.dart';
 export 'src/hand_evaluator.dart' show HandCategory, HandRank, HandEvaluator;
 export 'src/odds.dart';
 export 'src/hand_range.dart';

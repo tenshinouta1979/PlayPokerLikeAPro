@@ -1,6 +1,6 @@
 # PokerMind Pro
 
-An offline poker training engine with an English-first mobile shell for Android and iOS. The current milestone focuses on game rules and calculations, not a playable mobile campaign.
+An offline poker training engine with an English-first mobile app for Android and iOS. Chapter 1 is playable; later chapters are not yet wired into the app.
 
 | Location | Responsibility |
 | --- | --- |
@@ -28,9 +28,14 @@ flutter run
 ## Engine boundaries
 
 - Import `package:poker_engine/poker_engine.dart`. Card IDs are stable across platforms. The deck, quiz generator, and bot accept seeds. A new `HoldemHand` takes occupied seat stacks and a button position; `view(viewer: seat)` shows only that seat's private cards until showdown. Built-in bots read the same seat view a human does. Bet and raise sizes are the target street contribution, not the amount added.
-- Count quizzes use the cards the player has actually seen, not the entire consumed pile. Count options stay within stage limits; when three distinct in-range distractors within ±2 are impossible, the generator picks other valid counts. Likelihood quizzes compare at least one strictly lower-frequency choice, without padding with ties as answers.
+- Count quizzes use the cards the player has actually seen, not the entire consumed pile. Targets distinguish between cards in the stage; the Spades-only 10-card stage uses rank groups for count questions. The generator prefers targets with three distinct distractors within ±2 and uses the nearest valid extra count only when clamping makes that impossible. Likelihood quizzes compare at least one strictly lower-frequency choice, without padding with ties as answers.
 - Draw-hit odds and showdown equity are different. Outs measure next-card category improvement; unknown opponents use board-texture warnings, while known opponents use actual current-street comparisons. Neither guarantees that an out stays ahead on a later street. Equity includes each tie's fractional pot share; exact equity enumerates known-opponent board runouts, while Monte Carlo samples unknown opponents and remaining board cards without replacement. Run large equity jobs in a Dart isolate, e.g. with `Isolate.run`. Do not give the bot a privileged full-deck view.
 - The bots implement heuristics, not a solver. The EV coach returns codes and numeric data; the UI can translate the codes. Its static showdown model does not estimate opponents' future actions or fold equity.
 - Add translations next to `apps/mobile/lib/l10n/app_en.arb`. Flutter discovers supported locales during generation; add the corresponding localizations to the iOS Runner project so iOS advertises them. Keep screen copy in ARB files and app colors in `lib/theme/app_theme.dart`.
 
-Playable training screens, progression and stats, the daily puzzle, online services, and monetization are future roadmap work.
+## Chapter 1: Card counting
+
+- Train starts with the 10-card stage. Both players start with two cards. On your turn, draw one and pick one of your three cards to discard. The opponent then draws and discards a randomly chosen card face up, keeping two cards hidden. Play until the draw pile runs out; only the latest discard is visible during play.
+- A surprise quiz freezes play once, when 40–75% of the deck is drawn. You have 5, 4, or 3 seconds on the 10-, 26-, or 52-card stage respectively. It asks about the unseen count of a rank or suit, or what the opponent is most likely to hold. If the likelihood generator cannot make four choices with one correct answer, the drill uses a count question. The review after a miss shows when matching cards first became visible.
+- Each completed player turn gives 10 points and a correct quiz answer adds 100. A correct answer clears the stage and earns two stars, or three for answering within two seconds. A wrong answer or timeout earns one star and costs one heart. You start with five hearts and recover one every 30 minutes; you can finish an active stage at zero hearts, but can't start another until a heart refills.
+- The next counting stage unlocks after a clear. The app saves best stars, heart recovery and consecutive days with a finished drill (UTC) locally. Chapter 2, daily puzzles, online services, and monetization are future roadmap work.

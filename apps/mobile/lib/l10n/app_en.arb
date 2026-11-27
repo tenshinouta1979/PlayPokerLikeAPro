@@ -20,5 +20,205 @@
   "statsTitle": "Training stats",
   "statsDescription": "Progress and hand reviews will appear here once training is connected.",
   "profileTitle": "Your profile",
-  "profileDescription": "Profile and training preferences will appear here."
+  "profileDescription": "Profile and training preferences will appear here.",
+  "chapterOne": "Chapter 1 · Card counting",
+  "chapterTwo": "Chapter 2 · Outs and equity",
+  "chapterTwoLocked": "Coming later in the training roadmap.",
+  "stageMini": "10-card introduction",
+  "stageHalf": "26-card challenge",
+  "stageFull": "52-card mastery",
+  "stageLocked": "Locked",
+  "stageCurrent": "Current stage",
+  "stageReplay": "Replay",
+  "stageStart": "Start",
+  "streakDays": "{days, plural, =0{No streak} =1{1-day streak} other{{days}-day streak}}",
+  "@streakDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "heartCount": "{hearts}/{maximum} hearts",
+  "@heartCount": {
+    "placeholders": {
+      "hearts": {
+        "type": "int"
+      },
+      "maximum": {
+        "type": "int"
+      }
+    }
+  },
+  "heartsTitle": "Training hearts",
+  "heartsFull": "Your hearts are full.",
+  "heartsRule": "A wrong or missed quiz costs one heart. One heart refills every 30 minutes.",
+  "nextHeart": "Next heart in {time}",
+  "@nextHeart": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "noHearts": "You need a heart to start a stage.",
+  "closeAction": "Close",
+  "loadProgressError": "Your progress could not be loaded.",
+  "saveProgressError": "Your progress could not be saved.",
+  "retryAction": "Try again",
+  "remainingDeck": "Deck: {remaining}/{total}",
+  "@remainingDeck": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "scoreValue": "Score: {score}",
+  "@scoreValue": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "opponentHand": "Opponent’s hand",
+  "hiddenCard": "Face-down card",
+  "lastDiscard": "Last discard",
+  "emptyDiscard": "No cards discarded yet",
+  "playerHand": "Your hand",
+  "drawAction": "Draw a card",
+  "chooseDiscard": "Tap a card to discard it.",
+  "discardCard": "Discard {card}",
+  "@discardCard": {
+    "placeholders": {
+      "card": {
+        "type": "String"
+      }
+    }
+  },
+  "drawHint": "Draw one card, then discard one. Watch the cards that appear.",
+  "pauseAction": "Pause",
+  "pauseTitle": "Stage paused",
+  "pauseDescription": "You can resume this stage or leave and restart later.",
+  "resumeAction": "Resume",
+  "leaveAction": "Leave stage",
+  "quizAlert": "Ba-dum!",
+  "quizTime": "{seconds, plural, =1{1 second left} other{{seconds} seconds left}}",
+  "@quizTime": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "countQuestion": "How many unseen cards match {target}?",
+  "@countQuestion": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "countAtLeastQuestion": "How many unseen cards are {rank} or higher?",
+  "@countAtLeastQuestion": {
+    "placeholders": {
+      "rank": {"type": "String"}
+    }
+  },
+  "rankOrHigher": "{rank} or higher",
+  "@rankOrHigher": {
+    "placeholders": {
+      "rank": {"type": "String"}
+    }
+  },
+  "unseenHint": "Count the remaining deck and the opponent’s hand together.",
+  "mostLikelyQuestion": "Which is the opponent most likely to hold?",
+  "likelihoodHint": "Their two cards come from the cards you haven’t seen.",
+  "countChoice": "{count, plural, =1{1 card} other{{count} cards}}",
+  "@countChoice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "quizCorrect": "Correct!",
+  "quizWrong": "Not quite",
+  "quizTimeout": "Time’s up",
+  "correctAnswer": "Correct answer: {answer}",
+  "@correctAnswer": {
+    "placeholders": {
+      "answer": {
+        "type": "String"
+      }
+    }
+  },
+  "wrongHeart": "You lost one heart.",
+  "reviewTitle": "Where you saw those cards",
+  "reviewEmpty": "None of those cards appeared before the quiz.",
+  "reviewStarting": "Starting hand",
+  "reviewDraw": "Turn {turn} · Your draw",
+  "@reviewDraw": {
+    "placeholders": {
+      "turn": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewDiscard": "Turn {turn} · Opponent discard",
+  "@reviewDiscard": {
+    "placeholders": {
+      "turn": {
+        "type": "int"
+      }
+    }
+  },
+  "continueAction": "Continue",
+  "stagePassed": "Stage cleared",
+  "stageTryAgain": "Stage complete",
+  "starsEarned": "{stars} of {maximum} stars",
+  "@starsEarned": {
+    "placeholders": {
+      "stars": {
+        "type": "int"
+      },
+      "maximum": {
+        "type": "int"
+      }
+    }
+  },
+  "resultPassedMessage": "Nice work! You can now try the next counting stage, if available.",
+  "resultRetryMessage": "Answer the quiz correctly next time to clear this stage.",
+  "resultBack": "Back to training",
+  "cardName": "{rank} of {suit}",
+  "@cardName": {
+    "placeholders": {
+      "rank": {
+        "type": "String"
+      },
+      "suit": {
+        "type": "String"
+      }
+    }
+  },
+  "rankNumber": "{rank}",
+  "@rankNumber": {
+    "placeholders": {
+      "rank": {
+        "type": "int"
+      }
+    }
+  },
+  "rankJack": "Jack",
+  "rankQueen": "Queen",
+  "rankKing": "King",
+  "rankAce": "Ace",
+  "suitSpades": "Spades",
+  "suitHearts": "Hearts",
+  "suitDiamonds": "Diamonds",
+  "suitClubs": "Clubs"
 }
