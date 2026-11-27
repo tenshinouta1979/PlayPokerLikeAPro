@@ -1,0 +1,24 @@
+{
+  "@@locale": "en",
+  "appTitle": "PokerMind Pro",
+  "trainTab": "Train",
+  "practiceTab": "Practice",
+  "statsTab": "Stats",
+  "profileTab": "Profile",
+  "trainTitle": "Training roadmap",
+  "trainDescription": "Build your poker skills from card counting to table decisions.",
+  "countingDeckSizes": "Counting drills: {mini}, {half}, or {full} cards",
+  "@countingDeckSizes": {
+    "placeholders": {
+      "mini": {"type": "int", "format": "decimalPattern"},
+      "half": {"type": "int", "format": "decimalPattern"},
+      "full": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "practiceTitle": "Practice table",
+  "practiceDescription": "Work on odds, hand ranges, and decisions against bots. Practice screens are not yet connected.",
+  "statsTitle": "Training stats",
+  "statsDescription": "Progress and hand reviews will appear here once training is connected.",
+  "profileTitle": "Your profile",
+  "profileDescription": "Profile and training preferences will appear here."
+}
