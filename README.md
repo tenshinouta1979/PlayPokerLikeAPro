@@ -1,5 +1,10 @@
 # PokerMind Pro
 
+Supabase is optional. See [Supabase setup](supabase/README.md) to enable
+anonymous accounts, progress sync, community Daily puzzles, and the leaderboard.
+Without configuration, the lessons, bot table, and locally generated Daily
+puzzle remain available.
+
 An offline poker training engine with an English-first mobile app for Android and iOS. Chapters 1 and 2 and the AI practice table are playable.
 
 | Location | Responsibility |

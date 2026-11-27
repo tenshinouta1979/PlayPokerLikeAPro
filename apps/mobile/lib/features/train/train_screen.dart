@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:poker_engine/poker_engine.dart' hide Card;
 
+import '../../data/daily_repository.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../counting/counting_controller.dart';
 import '../counting/counting_progress.dart';
 import '../counting/counting_screen.dart';
 import '../counting/counting_text.dart';
+import '../daily/daily_banner.dart';
 import '../equity/equity_controller.dart';
 import '../equity/equity_screen.dart';
 import '../equity/equity_text.dart';
@@ -23,12 +25,14 @@ class TrainScreen extends StatefulWidget {
     required this.equityPuzzleFactory,
     required this.effect,
     required this.active,
+    this.daily,
   });
   final CountingProgressController progress;
   final CountingSessionFactory? sessionFactory;
   final EquityPuzzleFactory? equityPuzzleFactory;
   final CountingEffect effect;
   final bool active;
+  final DailyRepository? daily;
 
   @override
   State<TrainScreen> createState() => _TrainScreenState();
@@ -40,6 +44,7 @@ class _TrainScreenState extends State<TrainScreen> {
   Timer? _heartbeat;
   int? _lastHearts;
   int? _lastStreak;
+  bool _firstStageLayout = true;
 
   @override
   void initState() {
@@ -62,6 +67,10 @@ class _TrainScreenState extends State<TrainScreen> {
   void _scrollTo(CountingStage? next) {
     if (next == _lastCurrent || !widget.active) return;
     _lastCurrent = next;
+    if (_firstStageLayout && widget.daily != null) {
+      _firstStageLayout = false;
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final stageContext = _currentKey.currentContext;
       if (stageContext != null) {
@@ -241,6 +250,11 @@ class _TrainScreenState extends State<TrainScreen> {
                             style: theme.textTheme.bodyMedium,
                           ),
                           const SizedBox(height: 20),
+                          if (widget.daily case final repository?)
+                            DailyBanner(
+                              repository: repository,
+                              active: widget.active,
+                            ),
                           Text(
                             text.chapterOne,
                             style: theme.textTheme.titleMedium,

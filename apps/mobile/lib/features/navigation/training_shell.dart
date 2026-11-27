@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:poker_engine/poker_engine.dart';
 
+import '../../data/daily_repository.dart';
+import '../../data/training_cloud.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../counting/counting_controller.dart';
 import '../counting/counting_progress.dart';
@@ -18,6 +20,9 @@ class TrainingShell extends StatefulWidget {
     required this.sessionFactory,
     required this.equityPuzzleFactory,
     required this.effect,
+    this.daily,
+    this.accounts,
+    this.leaderboard,
   });
 
   final CountingProgressRepository? repository;
@@ -25,6 +30,9 @@ class TrainingShell extends StatefulWidget {
   final CountingSessionFactory? sessionFactory;
   final EquityPuzzleFactory? equityPuzzleFactory;
   final CountingEffect effect;
+  final DailyRepository? daily;
+  final AccountService? accounts;
+  final LeaderboardService? leaderboard;
 
   @override
   State<TrainingShell> createState() => _TrainingShellState();
@@ -63,10 +71,11 @@ class _TrainingShellState extends State<TrainingShell> {
             equityPuzzleFactory: widget.equityPuzzleFactory,
             effect: widget.effect,
             active: _index == 0,
+            daily: widget.daily,
           ),
           const PracticeScreen(),
-          const StatsScreen(),
-          const ProfileScreen(),
+          StatsScreen(service: widget.leaderboard, active: _index == 2),
+          ProfileScreen(service: widget.accounts, active: _index == 3),
         ],
       ),
       bottomNavigationBar: NavigationBar(

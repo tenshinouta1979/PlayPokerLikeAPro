@@ -2,6 +2,16 @@ import 'package:poker_engine/poker_engine.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('daily recipe and suit selection are stable for published seeds', () {
+    final first = EquityPuzzleCatalog.daily(EquityStage.outs, 0);
+    expect(first.hero, _cards('Ah Jh'));
+    expect(first.board, _cards('Kh 8h 2c'));
+    expect(first.exactAnswer, 9);
+    final next = EquityPuzzleCatalog.daily(EquityStage.outs, 1);
+    expect(next.hero, _cards('9s 8d'));
+    expect(next.exactAnswer, 8);
+  });
+
   test('A♥ J♥ has nine flush outs: 9/47 on the flop and 9/46 on the turn', () {
     final flop = _flush(EquityQuestion.hitNext);
     expect(flop.explanation.unseen, 47);

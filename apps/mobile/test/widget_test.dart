@@ -28,6 +28,15 @@ void main() {
         if (tab == 'Practice') {
           expect(find.text('AI Table').hitTestable(), findsOneWidget);
         }
+        if (tab == 'Stats') {
+          expect(
+            find.text('Leaderboard unavailable offline.').hitTestable(),
+            findsOneWidget,
+          );
+        }
+        if (tab == 'Profile') {
+          expect(find.text('Playing offline').hitTestable(), findsOneWidget);
+        }
       }
     },
   );

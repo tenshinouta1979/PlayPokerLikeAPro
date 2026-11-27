@@ -239,6 +239,13 @@ final class EquityTrainingSession {
 }
 
 abstract final class EquityPuzzleCatalog {
+  static EquityPuzzle daily(EquityStage stage, int seed) {
+    final lessons = _recipes[stage]!;
+    final recipe = lessons[seed % lessons.length];
+    final order = _suitOrders[(seed ~/ lessons.length) % _suitOrders.length];
+    return recipe.build(stage, order);
+  }
+
   static List<EquityPuzzle> generate(EquityStage stage,
       {int? seed, Iterable<EquityPuzzle> curated = const []}) {
     final random = Random(seed);
