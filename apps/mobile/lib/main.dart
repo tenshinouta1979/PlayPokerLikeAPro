@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:poker_engine/poker_engine.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'data/daily_repository.dart';
+import 'data/supabase_training.dart';
+import 'data/synced_progress.dart';
+import 'data/training_cloud.dart';
 import 'features/counting/counting_controller.dart';
 import 'features/counting/counting_progress.dart';
 import 'features/equity/equity_controller.dart';
@@ -9,13 +13,19 @@ import 'features/navigation/training_shell.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final preferences = SharedPreferencesAsync();
+  final local = LocalCountingProgressRepository(preferences);
+  final cloud = await SupabaseTraining.configured();
   runApp(
     PokerMindApp(
-      progressRepository: LocalCountingProgressRepository(
-        SharedPreferencesAsync(),
-      ),
+      progressRepository: cloud == null
+          ? local
+          : SyncedProgressRepository(local, cloud),
+      daily: DailyRepository(preferences, cloud: cloud),
+      accounts: cloud,
+      leaderboard: cloud,
     ),
   );
 }
@@ -27,6 +37,9 @@ class PokerMindApp extends StatelessWidget {
     this.clock,
     this.sessionFactory,
     this.equityPuzzleFactory,
+    this.daily,
+    this.accounts,
+    this.leaderboard,
     this.countingEffect = countingHaptics,
   });
 
@@ -35,6 +48,9 @@ class PokerMindApp extends StatelessWidget {
   final CountingSessionFactory? sessionFactory;
   final EquityPuzzleFactory? equityPuzzleFactory;
   final CountingEffect countingEffect;
+  final DailyRepository? daily;
+  final AccountService? accounts;
+  final LeaderboardService? leaderboard;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +65,9 @@ class PokerMindApp extends StatelessWidget {
         sessionFactory: sessionFactory,
         equityPuzzleFactory: equityPuzzleFactory,
         effect: countingEffect,
+        daily: daily,
+        accounts: accounts,
+        leaderboard: leaderboard,
       ),
     );
   }
