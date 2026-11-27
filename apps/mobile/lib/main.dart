@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'features/counting/counting_controller.dart';
 import 'features/counting/counting_progress.dart';
+import 'features/equity/equity_controller.dart';
 import 'features/navigation/training_shell.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'theme/app_theme.dart';
@@ -25,12 +26,14 @@ class PokerMindApp extends StatelessWidget {
     this.progressRepository,
     this.clock,
     this.sessionFactory,
+    this.equityPuzzleFactory,
     this.countingEffect = countingHaptics,
   });
 
   final CountingProgressRepository? progressRepository;
   final Clock? clock;
   final CountingSessionFactory? sessionFactory;
+  final EquityPuzzleFactory? equityPuzzleFactory;
   final CountingEffect countingEffect;
 
   @override
@@ -44,6 +47,7 @@ class PokerMindApp extends StatelessWidget {
         repository: progressRepository,
         clock: clock,
         sessionFactory: sessionFactory,
+        equityPuzzleFactory: equityPuzzleFactory,
         effect: countingEffect,
       ),
     );

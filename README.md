@@ -1,6 +1,6 @@
 # PokerMind Pro
 
-An offline poker training engine with an English-first mobile app for Android and iOS. Chapter 1 is playable; later chapters are not yet wired into the app.
+An offline poker training engine with an English-first mobile app for Android and iOS. Chapters 1 and 2 are playable.
 
 | Location | Responsibility |
 | --- | --- |
@@ -38,4 +38,10 @@ flutter run
 - Train starts with the 10-card stage. Both players start with two cards. On your turn, draw one and pick one of your three cards to discard. The opponent then draws and discards a randomly chosen card face up, keeping two cards hidden. Play until the draw pile runs out; only the latest discard is visible during play.
 - A surprise quiz freezes play once, when 40–75% of the deck is drawn. You have 5, 4, or 3 seconds on the 10-, 26-, or 52-card stage respectively. It asks about the unseen count of a rank or suit, or what the opponent is most likely to hold. If the likelihood generator cannot make four choices with one correct answer, the drill uses a count question. The review after a miss shows when matching cards first became visible.
 - Each completed player turn gives 10 points and a correct quiz answer adds 100. A correct answer clears the stage and earns two stars, or three for answering within two seconds. A wrong answer or timeout earns one star and costs one heart. You start with five hearts and recover one every 30 minutes; you can finish an active stage at zero hearts, but can't start another until a heart refills.
-- The next counting stage unlocks after a clear. The app saves best stars, heart recovery and consecutive days with a finished drill (UTC) locally. Chapter 2, daily puzzles, online services, and monetization are future roadmap work.
+- The next counting stage unlocks after a clear. The app saves best stars, heart recovery and consecutive days with a finished drill (UTC) locally. Daily puzzles, online services, and monetization are future roadmap work.
+
+## Chapter 2: Outs and equity
+
+- Clear all three counting stages to unlock Chapter 2. Its four lessons cover counting outs, the Rule of 2 and 4, combo draws, and dirty outs/known-opponent equity. Practice shows the street and unseen-card count; Exam hides the hint. Both modes have ten questions and save the best grade.
+- Probability guesses earn S/A/B within 3/6/10 percentage points, respectively, otherwise C. Out counts earn S for an exact answer, A for being one away, otherwise C. Each C answer costs one heart; an active lesson can finish at zero. The ten grades are averaged (S/A/B/C = 3/2/1/0), with stage thresholds of 2.7/2/1 for S/A/B. A stage grade of B or better unlocks the next lesson.
+- A flop draw has 47 unseen cards and a turn draw has 46 before any opponent hole cards are known. Two-card hit questions ask about hitting any of today's outs, not backdoor draws or showdown wins. Known-opponent equity enumerates every remaining board and counts a tie as half a win. The catalog accepts curated puzzles and generates more from hand templates with seeded shuffling and suit variations.

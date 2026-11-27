@@ -11,17 +11,22 @@ import '../counting/counting_controller.dart';
 import '../counting/counting_progress.dart';
 import '../counting/counting_screen.dart';
 import '../counting/counting_text.dart';
+import '../equity/equity_controller.dart';
+import '../equity/equity_screen.dart';
+import '../equity/equity_text.dart';
 
 class TrainScreen extends StatefulWidget {
   const TrainScreen({
     super.key,
     required this.progress,
     required this.sessionFactory,
+    required this.equityPuzzleFactory,
     required this.effect,
     required this.active,
   });
   final CountingProgressController progress;
   final CountingSessionFactory? sessionFactory;
+  final EquityPuzzleFactory? equityPuzzleFactory;
   final CountingEffect effect;
   final bool active;
 
@@ -94,6 +99,43 @@ class _TrainScreenState extends State<TrainScreen> {
     showDragHandle: true,
     builder: (_) => _HeartsSheet(progress: widget.progress),
   );
+
+  Future<void> _startEquity(EquityStage stage) async {
+    if (widget.progress.energy.hearts == 0) {
+      await _showHearts();
+      return;
+    }
+    final text = AppLocalizations.of(context);
+    final mode = await showDialog<EquityMode>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(text.equitySelectMode),
+        children: [
+          for (final (mode, title, detail) in [
+            (EquityMode.practice, text.equityPractice, text.equityPracticeHint),
+            (EquityMode.exam, text.equityExam, text.equityExamHint),
+          ])
+            ListTile(
+              title: Text(title),
+              subtitle: Text(detail),
+              onTap: () => Navigator.pop(context, mode),
+            ),
+        ],
+      ),
+    );
+    if (mode == null || !mounted) return;
+    final factory = widget.equityPuzzleFactory ?? EquityPuzzleCatalog.generate;
+    final puzzles = factory(stage);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => EquityScreen(
+          puzzles: puzzles,
+          mode: mode,
+          progress: widget.progress,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -225,13 +267,48 @@ class _TrainScreenState extends State<TrainScreen> {
                             ),
                           ],
                           const SizedBox(height: 20),
-                          Card(
-                            child: ListTile(
-                              leading: const Icon(Icons.lock_outline),
-                              title: Text(text.chapterTwo),
-                              subtitle: Text(text.chapterTwoLocked),
+                          if (!progress.equityUnlocked)
+                            Card(
+                              child: ListTile(
+                                leading: const Icon(Icons.lock_outline),
+                                title: Text(text.chapterTwo),
+                                subtitle: Text(text.chapterTwoLocked),
+                              ),
+                            )
+                          else ...[
+                            Text(
+                              text.chapterTwo,
+                              style: theme.textTheme.titleMedium,
                             ),
-                          ),
+                            const SizedBox(height: 10),
+                            for (final stage in EquityStage.values)
+                              Card(
+                                child: ListTile(
+                                  leading: Icon(
+                                    progress.isEquityUnlocked(stage)
+                                        ? Icons.calculate_outlined
+                                        : Icons.lock_outline,
+                                    color: progress.nextEquityStage == stage
+                                        ? AppTheme.gold
+                                        : null,
+                                  ),
+                                  title: Text(equityStageLabel(text, stage)),
+                                  subtitle: Text(
+                                    !progress.isEquityUnlocked(stage)
+                                        ? text.stageLocked
+                                        : progress.equityGrade(stage) == null
+                                        ? text.stageCurrent
+                                        : text.starsEarned(
+                                            progress.equityGrade(stage)!.stars,
+                                            3,
+                                          ),
+                                  ),
+                                  onTap: progress.isEquityUnlocked(stage)
+                                      ? () => _startEquity(stage)
+                                      : null,
+                                ),
+                              ),
+                          ],
                         ],
                       ),
                     ),

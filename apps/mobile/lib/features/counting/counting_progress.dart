@@ -9,12 +9,15 @@ final class CountingProgress {
   CountingProgress({
     this.energy = const EnergyState(),
     Map<CountingStage, int> stars = const {},
+    Map<EquityStage, PuzzleGrade> equityGrades = const {},
     this.streak = 0,
     this.lastDay,
-  }) : stars = Map.unmodifiable(stars);
+  }) : stars = Map.unmodifiable(stars),
+       equityGrades = Map.unmodifiable(equityGrades);
 
   final EnergyState energy;
   final Map<CountingStage, int> stars;
+  final Map<EquityStage, PuzzleGrade> equityGrades;
   final int streak;
   final DateTime? lastDay;
 }
@@ -26,7 +29,10 @@ abstract interface class CountingProgressRepository {
 
 final class MemoryCountingProgressRepository
     implements CountingProgressRepository {
-  CountingProgress _progress = CountingProgress();
+  MemoryCountingProgressRepository({CountingProgress? initial})
+    : _progress = initial ?? CountingProgress();
+
+  CountingProgress _progress;
 
   @override
   Future<CountingProgress> load() async => _progress;
@@ -48,6 +54,7 @@ final class LocalCountingProgressRepository
     if (saved == null) return CountingProgress();
     final data = jsonDecode(saved) as Map<String, dynamic>;
     final stars = data['stars'] as Map<String, dynamic>;
+    final grades = data['equityGrades'] as Map<String, dynamic>? ?? const {};
     DateTime? parseDate(String key) =>
         data[key] == null ? null : DateTime.parse(data[key] as String);
     return CountingProgress(
@@ -58,6 +65,11 @@ final class LocalCountingProgressRepository
       stars: {
         for (final stage in CountingStage.values)
           if (stars.containsKey(stage.name)) stage: stars[stage.name] as int,
+      },
+      equityGrades: {
+        for (final stage in EquityStage.values)
+          if (grades.containsKey(stage.name))
+            stage: PuzzleGrade.values.byName(grades[stage.name] as String),
       },
       streak: data['streak'] as int,
       lastDay: parseDate('lastDay'),
@@ -72,6 +84,10 @@ final class LocalCountingProgressRepository
       'refillsAt': progress.energy.refillsAt?.toUtc().toIso8601String(),
       'stars': {
         for (final entry in progress.stars.entries) entry.key.name: entry.value,
+      },
+      'equityGrades': {
+        for (final entry in progress.equityGrades.entries)
+          entry.key.name: entry.value.name,
       },
       'streak': progress.streak,
       'lastDay': progress.lastDay?.toIso8601String(),
@@ -99,6 +115,17 @@ final class CountingProgressController extends ChangeNotifier {
       CountingStage.values.where((stage) => starsFor(stage) < 2).firstOrNull;
   bool isUnlocked(CountingStage stage) =>
       stage.index == 0 || starsFor(CountingStage.values[stage.index - 1]) >= 2;
+  bool get equityUnlocked => nextStage == null;
+  PuzzleGrade? equityGrade(EquityStage stage) => _progress.equityGrades[stage];
+  EquityStage? get nextEquityStage => equityUnlocked
+      ? EquityStage.values
+            .where((stage) => (equityGrade(stage)?.stars ?? 0) < 2)
+            .firstOrNull
+      : null;
+  bool isEquityUnlocked(EquityStage stage) =>
+      equityUnlocked &&
+      (stage.index == 0 ||
+          (equityGrade(EquityStage.values[stage.index - 1])?.stars ?? 0) >= 2);
 
   int get streak {
     final lastDay = _progress.lastDay;
@@ -134,12 +161,36 @@ final class CountingProgressController extends ChangeNotifier {
     if (!_meter!.spendHeart()) return;
     _update(
       stars: _progress.stars,
+      equityGrades: _progress.equityGrades,
       day: _progress.lastDay,
       streak: _progress.streak,
     );
   }
 
   void recordResult(CountingStage stage, CountingResult result) {
+    _recordLesson(
+      stars: {
+        ..._progress.stars,
+        if (result.stars > starsFor(stage)) stage: result.stars,
+      },
+      equityGrades: _progress.equityGrades,
+    );
+  }
+
+  void recordEquityResult(EquityStage stage, PuzzleGrade grade) {
+    _recordLesson(
+      stars: _progress.stars,
+      equityGrades: {
+        ..._progress.equityGrades,
+        if (grade.index > (equityGrade(stage)?.index ?? -1)) stage: grade,
+      },
+    );
+  }
+
+  void _recordLesson({
+    required Map<CountingStage, int> stars,
+    required Map<EquityStage, PuzzleGrade> equityGrades,
+  }) {
     final today = _today;
     final last = _progress.lastDay;
     final day = last != null && last.isAfter(today) ? last : today;
@@ -148,26 +199,21 @@ final class CountingProgressController extends ChangeNotifier {
         : today.difference(last ?? today).inDays == 1
         ? _progress.streak + 1
         : 1;
-    _update(
-      stars: {
-        ..._progress.stars,
-        if (result.stars > starsFor(stage)) stage: result.stars,
-      },
-      day: day,
-      streak: streak,
-    );
+    _update(stars: stars, equityGrades: equityGrades, day: day, streak: streak);
   }
 
   void retrySave() => _persist(_progress);
 
   void _update({
     required Map<CountingStage, int> stars,
+    required Map<EquityStage, PuzzleGrade> equityGrades,
     required DateTime? day,
     required int streak,
   }) {
     _progress = CountingProgress(
       energy: energy,
       stars: stars,
+      equityGrades: equityGrades,
       lastDay: day,
       streak: streak,
     );
