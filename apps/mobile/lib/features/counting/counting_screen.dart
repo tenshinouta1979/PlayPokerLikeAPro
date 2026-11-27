@@ -408,8 +408,9 @@ class _QuizPane extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         Text(switch (question) {
-                          CountRemainingQuiz() => text.countQuestion(
-                            targetLabel(text, question.target),
+                          CountRemainingQuiz() => countQuestionLabel(
+                            text,
+                            question.target,
                           ),
                           MostLikelyQuiz() => text.mostLikelyQuestion,
                         }, style: theme.textTheme.titleMedium),

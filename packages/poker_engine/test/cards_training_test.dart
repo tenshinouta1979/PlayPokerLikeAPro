@@ -70,6 +70,7 @@ void main() {
         expect(quiz.choices, contains(quiz.answer));
         expect(quiz.choices.toSet(), hasLength(4));
         final possible = stage.cards.where(quiz.target.matches).length;
+        expect(possible, inInclusiveRange(1, stage.cards.length - 1));
         for (final choice in quiz.choices) {
           expect(choice, inInclusiveRange(0, possible));
           expect(choice, lessThanOrEqualTo(unseen.length));
@@ -78,11 +79,46 @@ void main() {
     }
   });
 
+  test('mini-stage count questions use rank groups and prefer nearby choices',
+      () {
+    final stage = CountingStage.mini;
+    final visible = stage.cards.where((card) =>
+        [Rank.two, Rank.three, Rank.ten, Rank.ace].contains(card.rank));
+    for (var seed = 0; seed < 40; seed++) {
+      final quiz = QuizGenerator(stage, seed: seed).countRemaining(visible);
+      expect(quiz.target.suit, isNull);
+      expect(quiz.target.minimumRank, isNotNull);
+      expect(quiz.target.matches(const Card(Suit.spades, Rank.two)), isFalse);
+      expect(quiz.target.matches(const Card(Suit.spades, Rank.ace)), isTrue);
+      expect(quiz.choices.every((choice) => (choice - quiz.answer).abs() <= 2),
+          isTrue);
+    }
+  });
+
+  test('when clamping removes choices, use only the nearest extra distractor',
+      () {
+    final stage = CountingStage.mini;
+    final visible = stage.cards.take(5);
+    final answers = <int>{};
+    for (var seed = 0; seed < 40; seed++) {
+      final quiz = QuizGenerator(stage, seed: seed).countRemaining(visible);
+      answers.add(quiz.answer);
+      expect(quiz.choices.toSet(), {
+        quiz.answer - 3,
+        quiz.answer - 2,
+        quiz.answer - 1,
+        quiz.answer,
+      });
+    }
+    expect(answers, contains(5));
+  });
+
   test('most-likely choices have one unambiguous winner and two-card odds', () {
     final stage = CountingStage.mini;
     final visible = stage.cards.take(5);
     final quiz = QuizGenerator(stage, seed: 15).mostLikely(visible);
     expect(quiz.choices, hasLength(4));
+    expect(quiz.choices.every((target) => target.rank != null), isTrue);
     expect(
         quiz.choices.where((target) => stage.cards.skip(5).any(target.matches)),
         [quiz.answer]);

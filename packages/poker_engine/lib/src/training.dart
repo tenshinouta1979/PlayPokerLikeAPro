@@ -5,13 +5,25 @@ import 'cards.dart';
 final class CardTarget {
   const CardTarget.rank(Rank value)
       : rank = value,
+        minimumRank = null,
         suit = null;
   const CardTarget.suit(Suit value)
       : rank = null,
+        minimumRank = null,
         suit = value;
+  const CardTarget.atLeastRank(Rank value)
+      : rank = null,
+        minimumRank = value,
+        suit = null;
   final Rank? rank;
+  final Rank? minimumRank;
   final Suit? suit;
-  bool matches(Card card) => rank == card.rank || suit == card.suit;
+  bool matches(Card card) {
+    final minimum = minimumRank;
+    return rank == card.rank ||
+        suit == card.suit ||
+        (minimum != null && card.rank.index >= minimum.index);
+  }
 }
 
 sealed class CountingQuiz {
@@ -72,30 +84,39 @@ final class QuizGenerator {
   }
 
   CountRemainingQuiz countRemaining(Iterable<Card> visible) {
-    final unseen = _unseen(visible);
-    final candidates = <CountRemainingQuiz>[];
-    for (final target in _targets) {
-      final maximum =
-          min(unseen.length, stage.cards.where(target.matches).length);
+    final cards = stage.cards;
+    final unseen = _unseen(visible, cards);
+    final candidates =
+        <({CardTarget target, int answer, int maximum, Set<int> nearby})>[];
+    for (final target in [
+      ..._exactTargets(cards),
+      for (final rank in Rank.values)
+        if (rank != Rank.two && rank != Rank.ace) CardTarget.atLeastRank(rank),
+    ]) {
+      final matches = cards.where(target.matches).length;
+      final maximum = min(unseen.length, matches);
+      if (matches == cards.length || maximum < 3) continue;
       final answer = unseen.where(target.matches).length;
       final nearby = {
         for (final delta in [-2, -1, 1, 2]) (answer + delta).clamp(0, maximum),
       }..remove(answer);
-      if (maximum < 3) continue;
-      final distractors = nearby.toList()..shuffle(_random);
-      final wider = [
-        for (var i = 0; i <= maximum; i++)
-          if (i != answer && !nearby.contains(i)) i
-      ]..shuffle(_random);
-      final choices = ([
-        answer,
-        ...[...distractors, ...wider].take(3)
-      ]..shuffle(_random));
-      candidates.add(CountRemainingQuiz._(target, answer, choices));
+      candidates.add(
+          (target: target, answer: answer, maximum: maximum, nearby: nearby));
     }
     if (candidates.isEmpty)
       throw StateError('Not enough plausible count choices.');
-    return candidates[_random.nextInt(candidates.length)];
+    final preferred =
+        candidates.where((candidate) => candidate.nearby.length >= 3).toList();
+    final pool = preferred.isEmpty ? candidates : preferred;
+    final (:target, :answer, :maximum, :nearby) =
+        pool[_random.nextInt(pool.length)];
+    final distractors = nearby.toList()..shuffle(_random);
+    for (var distance = 3; distractors.length < 3; distance++) {
+      if (answer - distance >= 0) distractors.add(answer - distance);
+      if (answer + distance <= maximum) distractors.add(answer + distance);
+    }
+    final choices = [answer, ...distractors.take(3)]..shuffle(_random);
+    return CountRemainingQuiz._(target, answer, choices);
   }
 
   MostLikelyQuiz mostLikely(Iterable<Card> visible) =>
@@ -105,10 +126,12 @@ final class QuizGenerator {
   MostLikelyQuiz? mostLikelyOrNull(Iterable<Card> visible,
       {int minChoices = 2}) {
     RangeError.checkValueInInterval(minChoices, 2, 4, 'minChoices');
-    final unseen = _unseen(visible);
+    final cards = stage.cards;
+    final unseen = _unseen(visible, cards);
     if (unseen.length < 2) return null;
     final counts = {
-      for (final target in _targets) target: unseen.where(target.matches).length
+      for (final target in _exactTargets(cards))
+        target: unseen.where(target.matches).length
     };
     final groups = [
       counts.keys.where((target) => target.rank != null),
@@ -116,6 +139,7 @@ final class QuizGenerator {
     ];
     final candidates = <MostLikelyQuiz>[];
     for (final group in groups) {
+      if (group.isEmpty) continue;
       final largest = group.map((target) => counts[target]!).reduce(max);
       for (final target in group) {
         final count = counts[target]!;
@@ -138,17 +162,16 @@ final class QuizGenerator {
     return best[_random.nextInt(best.length)];
   }
 
-  List<CardTarget> get _targets => [
+  List<CardTarget> _exactTargets(List<Card> cards) => [
         for (final rank in Rank.values)
-          if (stage.cards.any((card) => card.rank == rank))
-            CardTarget.rank(rank),
+          if (cards.any((card) => card.rank == rank)) CardTarget.rank(rank),
         for (final suit in Suit.values)
-          if (stage.cards.any((card) => card.suit == suit))
+          if (cards.any((card) => card.suit == suit) &&
+              cards.any((card) => card.suit != suit))
             CardTarget.suit(suit),
       ];
 
-  List<Card> _unseen(Iterable<Card> visible) {
-    final cards = stage.cards;
+  List<Card> _unseen(Iterable<Card> visible, List<Card> cards) {
     final shown = visible.toSet();
     if (!shown.every(cards.contains)) {
       throw ArgumentError('Visible cards must belong to the stage.');

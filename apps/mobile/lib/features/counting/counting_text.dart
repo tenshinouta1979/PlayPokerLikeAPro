@@ -25,9 +25,21 @@ String suitLabel(AppLocalizations text, Suit suit) => switch (suit) {
 };
 
 String targetLabel(AppLocalizations text, CardTarget target) =>
-    target.rank == null
-    ? suitLabel(text, target.suit!)
-    : rankLabel(text, target.rank!);
+    switch (target) {
+      CardTarget(rank: final rank?) => rankLabel(text, rank),
+      CardTarget(suit: final suit?) => suitLabel(text, suit),
+      CardTarget(minimumRank: final rank?) => text.rankOrHigher(
+        rankLabel(text, rank),
+      ),
+      _ => throw StateError('Missing card target.'),
+    };
+
+String countQuestionLabel(AppLocalizations text, CardTarget target) {
+  final minimum = target.minimumRank;
+  return minimum == null
+      ? text.countQuestion(targetLabel(text, target))
+      : text.countAtLeastQuestion(rankLabel(text, minimum));
+}
 
 String cardLabel(AppLocalizations text, Card card) =>
     text.cardName(rankLabel(text, card.rank), suitLabel(text, card.suit));

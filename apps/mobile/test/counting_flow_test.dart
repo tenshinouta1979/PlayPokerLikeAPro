@@ -6,6 +6,43 @@ import 'package:poker_mind_pro/features/counting/counting_progress.dart';
 import 'package:poker_mind_pro/main.dart';
 
 void main() {
+  testWidgets('the mini-stage count prompt asks about ranks, not all Spades', (
+    tester,
+  ) async {
+    final now = DateTime.utc(2026, 1, 1);
+    final session = Iterable.generate(30, (seed) {
+      final session = CountingSession(
+        CountingStage.mini,
+        seed: seed,
+        clock: () => now,
+      );
+      while (session.phase != CountingPhase.quiz) {
+        session.draw();
+        session.discard(session.playerHand.first);
+      }
+      return session;
+    }).firstWhere((session) => session.quiz is CountRemainingQuiz);
+    final target = (session.quiz as CountRemainingQuiz).target;
+    await tester.pumpWidget(
+      PokerMindApp(
+        clock: () => now,
+        sessionFactory: (_, _) => session,
+        countingEffect: (_) {},
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'How many unseen cards are ${target.minimumRank!.value} or higher?',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('How many unseen cards match Spades?'), findsNothing);
+    expect(find.byType(OutlinedButton), findsNWidgets(4));
+  });
+
   testWidgets(
     'clear a drill, unlock only the next stage, and reload progress',
     (tester) async {

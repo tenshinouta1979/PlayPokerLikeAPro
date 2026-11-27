@@ -123,6 +123,18 @@
       }
     }
   },
+  "countAtLeastQuestion": "How many unseen cards are {rank} or higher?",
+  "@countAtLeastQuestion": {
+    "placeholders": {
+      "rank": {"type": "String"}
+    }
+  },
+  "rankOrHigher": "{rank} or higher",
+  "@rankOrHigher": {
+    "placeholders": {
+      "rank": {"type": "String"}
+    }
+  },
   "unseenHint": "Count the remaining deck and the opponent’s hand together.",
   "mostLikelyQuestion": "Which is the opponent most likely to hold?",
   "likelihoodHint": "Their two cards come from the cards you haven’t seen.",
