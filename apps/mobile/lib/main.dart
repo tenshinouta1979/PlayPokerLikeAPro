@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:poker_engine/poker_engine.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +13,7 @@ import 'features/equity/equity_controller.dart';
 import 'features/navigation/training_shell.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'theme/app_theme.dart';
+import 'theme/web_viewport.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -59,6 +61,7 @@ class PokerMindApp extends StatelessWidget {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       theme: AppTheme.dark,
+      builder: kIsWeb ? (context, child) => WebViewport(child: child!) : null,
       home: TrainingShell(
         repository: progressRepository,
         clock: clock,

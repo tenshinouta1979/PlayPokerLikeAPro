@@ -5,7 +5,7 @@ anonymous accounts, progress sync, community Daily puzzles, and the leaderboard.
 Without configuration, the lessons, bot table, and locally generated Daily
 puzzle remain available.
 
-An offline poker training engine with an English-first mobile app for Android and iOS. Chapters 1 and 2 and the AI practice table are playable.
+An offline poker training engine with an English-first app for Android, iOS, and web. Chapters 1 and 2 and the AI practice table are playable.
 
 | Location | Responsibility |
 | --- | --- |
@@ -30,6 +30,41 @@ flutter test
 flutter run
 ```
 
+### Try it in a browser
+
+With Flutter and Chrome installed, run from the repository root:
+
+```sh
+cd apps/mobile
+flutter pub get
+flutter run -d chrome
+```
+
+No Supabase setup is needed to try lessons, the AI table, or the local Daily
+puzzle. Progress in the browser is specific to the browser profile and site
+origin; changing the hostname or port uses separate storage.
+
+### Build and deploy the web app
+
+From `apps/mobile`, build and preview the release locally:
+
+```sh
+flutter build web --release
+python3 -m http.server 8080 --directory build/web
+```
+
+Open [http://localhost:8080](http://localhost:8080). For deployment, upload the
+contents of `build/web` to a static host such as Netlify or Vercel. For a
+GitHub Pages project site under a repository path, build with
+`flutter build web --release --base-href /YOUR-REPO/` and publish `build/web`
+as the Pages site. For a custom domain or other root deployment, keep the
+default base path (`/`).
+
+For optional cloud features, use the `--dart-define` values documented in
+[Supabase setup](supabase/README.md) on the run or build command. Use only the
+public publishable (or legacy anon) key; browser builds expose these values
+to visitors.
+
 ## Engine boundaries
 
 - Import `package:poker_engine/poker_engine.dart`. Card IDs are stable across platforms. The deck, quiz generator, and bot accept seeds. A new `HoldemHand` takes occupied seat stacks and a button position; `view(viewer: seat)` shows only that seat's private cards until showdown. Built-in bots read the same seat view a human does. Bet and raise sizes are the target street contribution, not the amount added.
@@ -43,7 +78,7 @@ flutter run
 - Train starts with the 10-card stage. Both players start with two cards. On your turn, draw one and pick one of your three cards to discard. The opponent then draws and discards a randomly chosen card face up, keeping two cards hidden. Play until the draw pile runs out; only the latest discard is visible during play.
 - A surprise quiz freezes play once, when 40–75% of the deck is drawn. You have 5, 4, or 3 seconds on the 10-, 26-, or 52-card stage respectively. It asks about the unseen count of a rank or suit, or what the opponent is most likely to hold. If the likelihood generator cannot make four choices with one correct answer, the drill uses a count question. The review after a miss shows when matching cards first became visible.
 - Each completed player turn gives 10 points and a correct quiz answer adds 100. A correct answer clears the stage and earns two stars, or three for answering within two seconds. A wrong answer or timeout earns one star and costs one heart. You start with five hearts and recover one every 30 minutes; you can finish an active stage at zero hearts, but can't start another until a heart refills.
-- The next counting stage unlocks after a clear. The app saves best stars, heart recovery and consecutive days with a finished drill (UTC) locally. Daily puzzles, online services, and monetization are future roadmap work.
+- The next counting stage unlocks after a clear. The app saves best stars, heart recovery and consecutive days with a finished drill (UTC) locally.
 
 ## Chapter 2: Outs and equity
 
@@ -55,4 +90,4 @@ flutter run
 
 - Play offline six-max No-Limit Hold’em with 50/100 blinds and 10,000 chips per seat. Nit, TAG, LAG, Station, and Maniac use their existing profiles and estimate equity with seeded Monte Carlo without seeing opponents’ hole cards. The dealer button rotates between hands; busted seats sit out until rebought. Stacks and hand history last for the current table session.
 - The optional HUD shows estimated showdown equity against random live opponents, call pot odds (call ÷ [pot + call]), and next-card hand improvements on the flop and turn. Board-only improvements are not counted, and outs are not guaranteed winners. The result sheet awards main and side pots, shows any uncalled refunds, and reviews each decision with a simplified EV model. It flags folds when checking was free or when estimated equity exceeded the pot odds by at least five percentage points.
-- Bot decisions and hero analysis use Flutter's `compute` on native platforms. On web, where `compute` runs on the main event loop, the same bounded simulations are used.
+- Bot decisions and hero analysis use Flutter's `compute` on native platforms. On web, the app yields to the browser before each simulation and uses fewer Monte Carlo samples; equity estimates may vary more.

@@ -13,6 +13,7 @@ enum CountingCue { draw, quiz, correct, incorrect }
 typedef CountingEffect = void Function(CountingCue);
 
 void countingHaptics(CountingCue cue) {
+  if (kIsWeb) return;
   unawaited(switch (cue) {
     CountingCue.draw => HapticFeedback.lightImpact(),
     CountingCue.quiz => HapticFeedback.heavyImpact(),
