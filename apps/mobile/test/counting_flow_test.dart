@@ -108,6 +108,11 @@ void main() {
       await tester.tap(find.text('Start'));
       await tester.pumpAndSettle();
       await _reachQuiz(tester, session);
+      expect(find.text('15 seconds left'), findsOneWidget);
+      now = now.add(const Duration(seconds: 5));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('10 seconds left'), findsOneWidget);
+      expect((await repository.load()).energy.hearts, 5);
       now = session.quizDeadline!;
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('Time’s up'), findsOneWidget);
