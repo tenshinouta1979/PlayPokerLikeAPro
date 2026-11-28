@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:poker_engine/poker_engine.dart';
 
-Future<BotTableMove> _botMove(BotTableTurn turn) =>
-    compute(decideBotTableTurn, turn, debugLabel: 'bot-decision');
+Future<BotTableMove> _botMove(BotTableTurn turn) => kIsWeb
+    ? Future(() => decideBotTableTurn(turn, iterations: 48))
+    : compute(decideBotTableTurn, turn, debugLabel: 'bot-decision');
 
-Future<HeroAnalysis> _heroAnalysis(BotTableTurn turn) =>
-    compute(analyzeBotTableHero, turn, debugLabel: 'hero-equity');
+Future<HeroAnalysis> _heroAnalysis(BotTableTurn turn) => kIsWeb
+    ? Future(() => analyzeBotTableHero(turn, iterations: 120))
+    : compute(analyzeBotTableHero, turn, debugLabel: 'hero-equity');
 
 final class BotTableController extends ChangeNotifier {
   BotTableController({

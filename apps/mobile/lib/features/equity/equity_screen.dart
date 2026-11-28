@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:poker_engine/poker_engine.dart' as engine;
@@ -31,7 +32,9 @@ class _EquityScreenState extends State<EquityScreen> {
     puzzles: widget.puzzles,
     progress: widget.progress,
     mode: widget.mode,
-    tick: HapticFeedback.selectionClick,
+    tick: () {
+      if (!kIsWeb) HapticFeedback.selectionClick();
+    },
   );
   final _scroll = ScrollController();
 
