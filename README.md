@@ -94,6 +94,14 @@ Cards appear one at a time, every 650 ms. A drill has four checkpoints, each aft
 
 Each answer has 15 seconds. A wrong or late answer costs one heart, and the run ends if no hearts remain. Four correct answers earn three stars; three earn two and clear the stage; fewer earn one. Best stars are saved locally and sync when Supabase is configured and the Chapter 3 migration is applied.
 
+## Chapter 3: Hand ranges
+
+Hand ranges unlock after Chapter 2, independently of Hi-Lo. Read the position, player style, and action in each six- or nine-player scenario, then tap or drag across the 13×13 matrix to paint hands. Start on a painted cell to erase. Pairs are on the diagonal, suited hands are above it, and offsuit hands are below it. There is no timer.
+
+The review shows matching cells in filled green, missed cells in outlined green, and extra cells in red. The score is matching combinations divided by all combinations in either range, so adding unrelated hands lowers the score. Pairs have six combos, suited hands four, and offsuit hands twelve before removing known board cards. These are authored model ranges, not solver charts or claims about how every player acts.
+
+Earn three stars at 80% overlap or two at 50%. A lower score earns one star and costs a heart. Two stars unlock the next range scenario. Best stars are saved locally and can sync after applying the range-progress migration.
+
 ## Practice: AI Table
 
 - Play offline six-max No-Limit Hold’em with 50/100 blinds and 10,000 chips per seat. Nit, TAG, LAG, Station, and Maniac use their existing profiles and estimate equity with seeded Monte Carlo without seeing opponents’ hole cards. The dealer button rotates between hands; busted seats sit out until rebought. Stacks and hand history last for the current table session.

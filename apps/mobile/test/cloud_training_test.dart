@@ -103,11 +103,13 @@ void main() {
         stars: {CountingStage.mini: 3},
         equityGrades: {EquityStage.outs: PuzzleGrade.b},
         hiLoStars: {HiLoStage.oneDeck: 3},
+        rangeStars: {RangeStage.earlyOpen: 3},
         streak: 4,
       );
       await repository.save(progress);
       expect((await repository.load()).stars, progress.stars);
       expect((await local.load()).hiLoStars, progress.hiLoStars);
+      expect((await local.load()).rangeStars, progress.rangeStars);
       expect(cloud.scores, isEmpty);
 
       cloud.online = true;
@@ -116,14 +118,21 @@ void main() {
         'equity.outs': PuzzleGrade.s.index,
         'hilo.oneDeck': 2,
         'hilo.twoDecks': 2,
+        'range.earlyOpen': 1,
+        'range.buttonOpen': 2,
       });
       final merged = await SyncedProgressRepository(local, cloud).load();
       expect(merged.stars[CountingStage.mini], 3);
       expect(merged.equityGrades[EquityStage.outs], PuzzleGrade.s);
       expect(merged.hiLoStars, {HiLoStage.oneDeck: 3, HiLoStage.twoDecks: 2});
+      expect(merged.rangeStars, {
+        RangeStage.earlyOpen: 3,
+        RangeStage.buttonOpen: 2,
+      });
       expect(merged.streak, 4);
       expect(cloud.scores['counting.mini'], 3);
       expect(cloud.scores['hilo.oneDeck'], 3);
+      expect(cloud.scores['range.earlyOpen'], 3);
     },
   );
 
