@@ -86,6 +86,14 @@ to visitors.
 - Probability guesses earn S/A/B within 3/6/10 percentage points, respectively, otherwise C. Out counts earn S for an exact answer, A for being one away, otherwise C. Each C answer costs one heart; an active lesson can finish at zero. The ten grades are averaged (S/A/B/C = 3/2/1/0), with stage thresholds of 2.7/2/1 for S/A/B. A stage grade of B or better unlocks the next lesson.
 - A flop draw has 47 unseen cards and a turn draw has 46 before any opponent hole cards are known. Two-card hit questions ask about hitting any of today's outs, not backdoor draws or showdown wins. Known-opponent equity enumerates every remaining board and counts a tie as half a win. The catalog accepts curated puzzles and generates more from hand templates with seeded shuffling and suit variations.
 
+## Chapter 3: Hi-Lo counting
+
+Clear Chapter 2 to unlock the one-deck drill, then clear each drill to unlock the next shoe size, up to four decks. Start at zero and keep one running count for the whole drill: add one for ranks 2–6, leave the count unchanged for 7–9, and subtract one for 10–Ace.
+
+Cards appear one at a time, every 650 ms. A drill has four checkpoints, each after another six cards per deck. The first and third ask for the running count; the second and fourth ask for the true count. Divide the running count by the exact decks remaining (cards left ÷ 52), then round to the nearest integer, with halves away from zero.
+
+Each answer has 15 seconds. A wrong or late answer costs one heart, and the run ends if no hearts remain. Four correct answers earn three stars; three earn two and clear the stage; fewer earn one. Best stars are saved locally and sync when Supabase is configured and the Chapter 3 migration is applied.
+
 ## Practice: AI Table
 
 - Play offline six-max No-Limit Hold’em with 50/100 blinds and 10,000 chips per seat. Nit, TAG, LAG, Station, and Maniac use their existing profiles and estimate equity with seeded Monte Carlo without seeing opponents’ hole cards. The dealer button rotates between hands; busted seats sit out until rebought. Stacks and hand history last for the current table session.

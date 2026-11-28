@@ -97,27 +97,33 @@ void main() {
     'Offline progress is preserved and reconciles the best score per stage',
     () async {
       final cloud = _Cloud()..online = false;
-      final local = MemoryCountingProgressRepository();
+      final local = LocalCountingProgressRepository(_Preferences());
       final repository = SyncedProgressRepository(local, cloud);
       final progress = CountingProgress(
         stars: {CountingStage.mini: 3},
         equityGrades: {EquityStage.outs: PuzzleGrade.b},
+        hiLoStars: {HiLoStage.oneDeck: 3},
         streak: 4,
       );
       await repository.save(progress);
       expect((await repository.load()).stars, progress.stars);
+      expect((await local.load()).hiLoStars, progress.hiLoStars);
       expect(cloud.scores, isEmpty);
 
       cloud.online = true;
       cloud.scores.addAll({
         'counting.mini': 1,
         'equity.outs': PuzzleGrade.s.index,
+        'hilo.oneDeck': 2,
+        'hilo.twoDecks': 2,
       });
       final merged = await SyncedProgressRepository(local, cloud).load();
       expect(merged.stars[CountingStage.mini], 3);
       expect(merged.equityGrades[EquityStage.outs], PuzzleGrade.s);
+      expect(merged.hiLoStars, {HiLoStage.oneDeck: 3, HiLoStage.twoDecks: 2});
       expect(merged.streak, 4);
       expect(cloud.scores['counting.mini'], 3);
+      expect(cloud.scores['hilo.oneDeck'], 3);
     },
   );
 

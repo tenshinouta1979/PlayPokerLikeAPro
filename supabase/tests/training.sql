@@ -10,6 +10,7 @@ insert into public.profiles default values;
 insert into public.stage_progress (stage, score) values ('counting.mini', 3);
 insert into public.stage_progress (stage, score) values ('counting.mini', 1)
   on conflict (user_id, stage) do update set score = excluded.score;
+insert into public.stage_progress (stage, score) values ('hilo.oneDeck', 2);
 insert into public.daily_puzzle_attempts (puzzle_day, guess, correct, elapsed_ms)
   values ((now() at time zone 'UTC')::date, 8, true, 10000);
 insert into public.daily_puzzle_attempts (puzzle_day, guess, correct, elapsed_ms)
@@ -18,8 +19,11 @@ insert into public.daily_puzzle_attempts (puzzle_day, guess, correct, elapsed_ms
 
 do $$
 begin
-  if (select score from public.stage_progress) is distinct from 3 then
+  if (select score from public.stage_progress where stage = 'counting.mini') is distinct from 3 then
     raise exception 'Stage score was overwritten by a lower score';
+  end if;
+  if (select score from public.stage_progress where stage = 'hilo.oneDeck') is distinct from 2 then
+    raise exception 'Hi-Lo stars were not saved';
   end if;
   if (select guess from public.daily_puzzle_attempts) is distinct from 8 then
     raise exception 'Daily attempt was overwritten';
@@ -56,7 +60,7 @@ begin
     raise exception 'Daily aggregation incorrect';
   end if;
   if not exists (select 1 from public.leaderboard
-      where rank = 1 and points = 3 and daily_solved = 1) then
+      where rank = 1 and points = 5 and daily_solved = 1) then
     raise exception 'Leaderboard aggregation incorrect';
   end if;
   if has_table_privilege('public.daily_puzzle_attempts', 'SELECT') then
