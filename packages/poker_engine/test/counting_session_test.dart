@@ -80,8 +80,8 @@ void main() {
     var now = DateTime.utc(2026);
     final slow = CountingSession(CountingStage.mini, seed: 4, clock: () => now);
     _reachQuiz(slow);
-    expect(slow.quizTimeRemaining, const Duration(seconds: 5));
-    now = now.add(const Duration(milliseconds: 2100));
+    expect(slow.quizTimeRemaining, const Duration(seconds: 15));
+    now = now.add(const Duration(milliseconds: 6001));
     expect(slow.expireQuiz(), isFalse);
     slow.answer(slow.quiz!.answerIndex);
     _finish(slow);
@@ -89,7 +89,7 @@ void main() {
     final timed =
         CountingSession(CountingStage.full, seed: 4, clock: () => now);
     _reachQuiz(timed);
-    expect(timed.quizTimeRemaining, const Duration(seconds: 3));
+    expect(timed.quizTimeRemaining, const Duration(seconds: 9));
     now = timed.quizDeadline!;
     timed.answer(timed.quiz!.answerIndex);
     expect(timed.review!.outcome, QuizOutcome.timedOut);
@@ -97,10 +97,21 @@ void main() {
     final automatic =
         CountingSession(CountingStage.half, seed: 4, clock: () => now);
     _reachQuiz(automatic);
-    expect(automatic.quizTimeRemaining, const Duration(seconds: 4));
+    expect(automatic.quizTimeRemaining, const Duration(seconds: 12));
     now = automatic.quizDeadline!;
     expect(automatic.expireQuiz(), isTrue);
     expect(automatic.review!.outcome, QuizOutcome.timedOut);
+  });
+
+  test('a correct answer at six seconds still earns the speed bonus', () {
+    var now = DateTime.utc(2026);
+    final session =
+        CountingSession(CountingStage.mini, seed: 4, clock: () => now);
+    _reachQuiz(session);
+    now = now.add(const Duration(seconds: 6));
+    session.answer(session.quiz!.answerIndex);
+    _finish(session);
+    expect(session.result!.stars, 3);
   });
 
   test('energy spends, refills on schedule across reloads and caps at five',

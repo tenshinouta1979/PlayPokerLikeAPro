@@ -79,9 +79,9 @@ final class CountingSession {
   CountingResult? get result => _result;
   DateTime? get quizDeadline => _deadline;
   Duration get quizDuration => switch (stage) {
-        CountingStage.mini => const Duration(seconds: 5),
-        CountingStage.half => const Duration(seconds: 4),
-        CountingStage.full => const Duration(seconds: 3),
+        CountingStage.mini => const Duration(seconds: 15),
+        CountingStage.half => const Duration(seconds: 12),
+        CountingStage.full => const Duration(seconds: 9),
       };
   Duration get quizTimeRemaining {
     final remaining = _deadline?.difference(_clock()) ?? Duration.zero;
@@ -116,7 +116,7 @@ final class CountingSession {
       _resolve(QuizOutcome.timedOut);
     } else if (index == _quiz!.answerIndex) {
       _score += 100;
-      _stars = quizDuration - remaining <= const Duration(seconds: 2) ? 3 : 2;
+      _stars = quizDuration - remaining <= const Duration(seconds: 6) ? 3 : 2;
       _resolve(QuizOutcome.correct);
     } else {
       _resolve(QuizOutcome.incorrect);
