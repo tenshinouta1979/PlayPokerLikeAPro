@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:poker_engine/poker_engine.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'data/blackjack_feel_settings.dart';
 import 'data/daily_repository.dart';
 import 'data/high_roller_bankroll.dart';
 import 'data/supabase_training.dart';
 import 'data/synced_progress.dart';
 import 'data/training_cloud.dart';
+import 'features/blackjack/blackjack_feedback.dart';
 import 'features/blackjack/blackjack_screen.dart';
 import 'features/counting/counting_controller.dart';
 import 'features/counting/counting_progress.dart';
@@ -23,6 +25,8 @@ Future<void> main() async {
   final local = LocalCountingProgressRepository(preferences);
   final highRoller = HighRollerBankroll(preferences);
   final bankroll = await highRoller.load();
+  final feelSettings = BlackjackFeelSettings(preferences);
+  final feel = await feelSettings.load();
   final cloud = await SupabaseTraining.configured();
   runApp(
     PokerMindApp(
@@ -34,6 +38,9 @@ Future<void> main() async {
       leaderboard: cloud,
       highRollerBalance: bankroll,
       saveHighRoller: highRoller.save,
+      blackjackFeedback: DeviceBlackjackFeedback(),
+      blackjackFeel: feel,
+      saveBlackjackFeel: feelSettings.save,
     ),
   );
 }
@@ -52,6 +59,9 @@ class PokerMindApp extends StatelessWidget {
     this.blackjackSession,
     this.highRollerBalance,
     this.saveHighRoller,
+    this.blackjackFeedback,
+    this.blackjackFeel = defaultBlackjackFeel,
+    this.saveBlackjackFeel,
   });
 
   final CountingProgressRepository? progressRepository;
@@ -65,6 +75,9 @@ class PokerMindApp extends StatelessWidget {
   final BlackjackSession? blackjackSession;
   final int? highRollerBalance;
   final Future<void> Function(int)? saveHighRoller;
+  final BlackjackFeedback? blackjackFeedback;
+  final BlackjackFeel blackjackFeel;
+  final Future<void> Function(BlackjackFeel)? saveBlackjackFeel;
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +91,9 @@ class PokerMindApp extends StatelessWidget {
         session: blackjackSession,
         highRollerBalance: highRollerBalance,
         saveHighRoller: saveHighRoller,
+        feedback: blackjackFeedback,
+        initialFeel: blackjackFeel,
+        saveFeel: saveBlackjackFeel,
         pokerBuilder: (_) => TrainingShell(
           repository: progressRepository,
           clock: clock,

@@ -236,6 +236,7 @@ class _TableCardMotionState extends State<TableCardMotion>
         ? Duration.zero
         : const Duration(milliseconds: 145);
     final card = BlackjackCard(card: widget.card, width: widget.width);
+    final back = BlackjackCard(width: widget.width);
     return MouseRegion(
       onEnter: widget.interactive ? (_) => _raise(true) : null,
       onExit: widget.interactive ? (_) => _raise(false) : null,
@@ -260,9 +261,7 @@ class _TableCardMotionState extends State<TableCardMotion>
                     final t = _arrival.value;
                     return Transform.scale(
                       scaleX: math.max(.025, math.cos(t * math.pi).abs()),
-                      child: t < .5
-                          ? BlackjackCard(width: widget.width)
-                          : child,
+                      child: t < .5 ? back : child,
                     );
                   }
                   final remaining =

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:poker_engine/poker_engine.dart';
+import 'package:poker_mind_pro/features/blackjack/blackjack_feedback.dart';
 import 'package:poker_mind_pro/features/blackjack/blackjack_screen.dart';
 import 'package:poker_mind_pro/features/blackjack/blackjack_table_art.dart';
 import 'package:poker_mind_pro/main.dart';
@@ -108,6 +109,7 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final game = BlackjackSession(shoe: BlackjackShoe(seed: 27));
       final expected = BlackjackPulseSession(seed: 7);
+      final feedback = _RecordingFeedback();
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.dark,
@@ -115,6 +117,7 @@ void main() {
           home: BlackjackScreen(
             session: game,
             pulseSeed: 7,
+            feedback: feedback,
             pokerBuilder: (_) => const SizedBox.shrink(),
           ),
         ),
@@ -148,6 +151,15 @@ void main() {
       }
 
       final quiz = await nextPulse();
+      expect(
+        feedback.cues,
+        containsAll([
+          BlackjackCue.deal,
+          BlackjackCue.flip,
+          BlackjackCue.pulseOpen,
+        ]),
+      );
+      expect(feedback.buzzes, contains(BlackjackBuzz.light));
       final options = find.descendant(
         of: find.byType(Dialog),
         matching: find.byType(FilledButton),
@@ -175,6 +187,14 @@ void main() {
       expected.answer(quiz.answer, Duration.zero);
       await tester.pumpAndSettle();
       expect(find.textContaining('Correct!'), findsOneWidget);
+      expect(
+        feedback.cues,
+        containsAll([BlackjackCue.correct, BlackjackCue.payout]),
+      );
+      expect(
+        feedback.buzzes,
+        containsAllInOrder([BlackjackBuzz.selection, BlackjackBuzz.medium]),
+      );
       expect(game.bankroll, bankroll + 200);
       expect(game.net, net);
       await tester.pump(const Duration(milliseconds: 1400));
@@ -187,6 +207,7 @@ void main() {
       await tester.tap(options.at(wrong));
       await tester.pumpAndSettle();
       expect(find.textContaining('Not quite'), findsOneWidget);
+      expect(feedback.cues, contains(BlackjackCue.wrong));
       expect(
         tester
             .widget<FilledButton>(options.at(wrong))
@@ -210,6 +231,40 @@ void main() {
       expect(find.text('Count Streak: 0 · 1×'), findsOneWidget);
     },
   );
+
+  testWidgets('ribbon settings independently suppress and save feedback', (
+    tester,
+  ) async {
+    final feedback = _RecordingFeedback();
+    final saves = <BlackjackFeel>[];
+    await tester.pumpWidget(
+      PokerMindApp(
+        blackjackFeedback: feedback,
+        saveBlackjackFeel: (feel) async => saves.add(feel),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(feedback.cues, isEmpty);
+    expect(feedback.activations, 0);
+
+    Future<void> toggle(String label) async {
+      await tester.tap(find.byTooltip('Table feedback'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    await toggle('Sound on');
+    expect(saves.last, (sound: false, haptics: true));
+    expect(feedback.silences, 1);
+    await toggle('Haptics on');
+    expect(saves.last, (sound: false, haptics: false));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(feedback.cues, isEmpty);
+    expect(feedback.buzzes, isEmpty);
+  });
 
   testWidgets('Casino Floor has four discard segments and a separate shoe', (
     tester,
@@ -353,4 +408,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(r'Win / Win · +$30'), findsOneWidget);
   });
+}
+
+class _RecordingFeedback implements BlackjackFeedback {
+  final cues = <BlackjackCue>[];
+  final buzzes = <BlackjackBuzz>[];
+  int activations = 0;
+  int silences = 0;
+
+  @override
+  void activate() => activations++;
+
+  @override
+  void play(BlackjackCue cue) => cues.add(cue);
+
+  @override
+  void silence() => silences++;
+
+  @override
+  void vibrate(BlackjackBuzz buzz) => buzzes.add(buzz);
 }

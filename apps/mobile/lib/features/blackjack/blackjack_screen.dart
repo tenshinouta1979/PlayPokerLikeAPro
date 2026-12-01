@@ -8,6 +8,7 @@ import 'package:poker_engine/poker_engine.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import 'blackjack_feedback.dart';
 import 'blackjack_pulse_dialog.dart';
 import 'blackjack_table_art.dart';
 
@@ -21,6 +22,8 @@ enum _Mode {
   final int decks;
 }
 
+enum _FeelOption { sound, haptics }
+
 class BlackjackScreen extends StatefulWidget {
   const BlackjackScreen({
     super.key,
@@ -29,6 +32,9 @@ class BlackjackScreen extends StatefulWidget {
     this.highRollerSession,
     this.highRollerBalance,
     this.saveHighRoller,
+    this.feedback,
+    this.initialFeel = defaultBlackjackFeel,
+    this.saveFeel,
     this.pulseSeed,
     required this.pokerBuilder,
   });
@@ -38,6 +44,9 @@ class BlackjackScreen extends StatefulWidget {
   final BlackjackSession? highRollerSession;
   final int? highRollerBalance;
   final Future<void> Function(int)? saveHighRoller;
+  final BlackjackFeedback? feedback;
+  final BlackjackFeel initialFeel;
+  final Future<void> Function(BlackjackFeel)? saveFeel;
   final int? pulseSeed;
   final WidgetBuilder pokerBuilder;
 
@@ -69,6 +78,7 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
   int _handSerial = 0;
   Timer? _timer;
   final _focus = FocusNode();
+  late var _feel = widget.initialFeel;
 
   bool get _moving =>
       _shuffling ||
@@ -80,6 +90,36 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
   bool get _isBankroll => _mode == _Mode.bankroll;
   bool get _runOver =>
       _isBankroll && _game.canBet && _game.bankroll < highRollerUnit;
+
+  void _sound(BlackjackCue cue) {
+    if (_feel.sound) widget.feedback?.play(cue);
+  }
+
+  void _buzz(BlackjackBuzz buzz) {
+    if (_feel.haptics) widget.feedback?.vibrate(buzz);
+  }
+
+  Future<void> _toggleFeel(_FeelOption option) async {
+    widget.feedback?.activate();
+    final next = switch (option) {
+      _FeelOption.sound => (sound: !_feel.sound, haptics: _feel.haptics),
+      _FeelOption.haptics => (sound: _feel.sound, haptics: !_feel.haptics),
+    };
+    if (_feel.sound && !next.sound) widget.feedback?.silence();
+    setState(() => _feel = next);
+    try {
+      await widget.saveFeel?.call(next);
+    } catch (_) {
+      // Keep the in-session preference if local storage is unavailable.
+    }
+  }
+
+  void _selectChip(int chip) {
+    if (_bet == chip) return;
+    widget.feedback?.activate();
+    _sound(BlackjackCue.bet);
+    setState(() => _table.bet = chip);
+  }
 
   HighRollerBetGrade _gradeBet() => gradeHighRollerBet(
     wager: _bet,
@@ -100,8 +140,11 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
 
   void _deal() {
     if (!_canDeal) return;
+    widget.feedback?.activate();
     _focus.requestFocus();
     if (_isBankroll) _table.wagerGrade = _gradeBet();
+    if (_game.dealerCards.isNotEmpty) _sound(BlackjackCue.discard);
+    if (_game.willShuffle) _sound(BlackjackCue.reshuffle);
     _sweep = _reduceMotion
         ? const []
         : [
@@ -120,6 +163,9 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
   }
 
   void _startHand() {
+    _sound(BlackjackCue.bet);
+    _sound(BlackjackCue.deal);
+    _buzz(BlackjackBuzz.light);
     setState(() {
       _shuffling = false;
       _handSerial++;
@@ -142,6 +188,7 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
           _initialDecision();
         } else {
           setState(() => _dealBeat = _dealBeat! + 1);
+          _sound(BlackjackCue.deal);
         }
       });
     }
@@ -158,7 +205,11 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
 
   void _act(BlackjackAction action) {
     if (_moving || !_game.legalActions.contains(action)) return;
+    widget.feedback?.activate();
     _focus.requestFocus();
+    final before = _game.shoe.dealtCards;
+    final hidden = _game.dealerCards[1] == null;
+    final bankroll = _game.bankroll;
     setState(() {
       if (_mode == _Mode.sharp) {
         final strategy = blackjackSharpPlay(_game)!;
@@ -169,7 +220,13 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
       }
       _game.act(action);
     });
+    if (_game.shoe.dealtCards != before) {
+      _sound(BlackjackCue.deal);
+      _buzz(BlackjackBuzz.light);
+    }
+    if (_game.bankroll < bankroll) _sound(BlackjackCue.bet);
     if (_game.phase == BlackjackPhase.settled) {
+      if (hidden && _game.dealerCards[1] != null) _sound(BlackjackCue.flip);
       _handCompleted();
     } else {
       _saveBankroll();
@@ -180,7 +237,7 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
   void _runDealer() {
     if (_game.phase != BlackjackPhase.dealer) return;
     if (_reduceMotion) {
-      setState(() {
+      _dealerStep(() {
         while (_game.phase == BlackjackPhase.dealer) {
           _game.advanceDealer();
         }
@@ -188,13 +245,21 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
       _handCompleted();
     } else {
       _timer = Timer.periodic(const Duration(milliseconds: 215), (timer) {
-        setState(_game.advanceDealer);
+        _dealerStep(_game.advanceDealer);
         if (_game.phase != BlackjackPhase.dealer) {
           timer.cancel();
           _handCompleted();
         }
       });
     }
+  }
+
+  void _dealerStep(VoidCallback advance) {
+    final hidden = _game.dealerCards[1] == null;
+    final before = _game.shoe.dealtCards;
+    setState(advance);
+    if (hidden && _game.dealerCards[1] != null) _sound(BlackjackCue.flip);
+    if (_game.shoe.dealtCards != before) _sound(BlackjackCue.deal);
   }
 
   _Table _newTable(_Mode mode, {int? balance}) => _Table(
@@ -226,6 +291,28 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
   }
 
   void _handCompleted() {
+    final outcomes = _game.results.map((result) => result.outcome).toSet();
+    if (outcomes.contains(BlackjackOutcome.bust)) {
+      _sound(BlackjackCue.bust);
+      _buzz(BlackjackBuzz.heavy);
+    }
+    if (outcomes.contains(BlackjackOutcome.blackjack)) {
+      _sound(BlackjackCue.blackjack);
+      if (!outcomes.contains(BlackjackOutcome.bust)) {
+        _buzz(BlackjackBuzz.medium);
+      }
+    } else if (outcomes.contains(BlackjackOutcome.win)) {
+      _sound(BlackjackCue.win);
+      _buzz(BlackjackBuzz.medium);
+    } else if (outcomes.contains(BlackjackOutcome.loss)) {
+      _sound(BlackjackCue.lose);
+    } else if (outcomes.contains(BlackjackOutcome.push)) {
+      _sound(BlackjackCue.push);
+    }
+    if (_game.results.any((result) => result.paid > result.wager) ||
+        _table.trainingBonus > 0) {
+      _sound(BlackjackCue.payout);
+    }
     if (_mode == _Mode.sharp || _isBankroll) {
       if (_table.trainingBonus > 0) {
         setState(() {
@@ -246,6 +333,7 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
   }
 
   Future<void> _showPulse(BlackjackPulse quiz) async {
+    _sound(BlackjackCue.pulseOpen);
     setState(() => _quizOpen = true);
     await showDialog<void>(
       context: context,
@@ -255,7 +343,15 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
       builder: (_) => BlackjackPulseDialog(
         quiz: quiz,
         onAnswer: (choice, elapsed) {
+          widget.feedback?.activate();
+          _buzz(BlackjackBuzz.selection);
           final reward = _table.pulses.answer(choice, elapsed);
+          _sound(reward.correct ? BlackjackCue.correct : BlackjackCue.wrong);
+          if (reward.correct) {
+            _buzz(BlackjackBuzz.medium);
+            if (reward.streak > 1) _sound(BlackjackCue.streakUp);
+            if (_game.canBet && reward.chips > 0) _sound(BlackjackCue.payout);
+          }
           setState(() {
             if (_game.canBet) {
               _game.creditTrainingBonus(reward.chips);
@@ -279,6 +375,7 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    widget.feedback?.silence();
     _focus.dispose();
     super.dispose();
   }
@@ -473,6 +570,41 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                                                 ),
                                                 color: AppTheme.cardIvory,
                                               ),
+                                        ),
+                                      ),
+                                      PopupMenuButton<_FeelOption>(
+                                        tooltip: text.bjFeedback,
+                                        onSelected: _toggleFeel,
+                                        itemBuilder: (_) => [
+                                          CheckedPopupMenuItem(
+                                            value: _FeelOption.sound,
+                                            checked: _feel.sound,
+                                            child: Text(
+                                              _feel.sound
+                                                  ? text.bjSoundOn
+                                                  : text.bjSoundOff,
+                                            ),
+                                          ),
+                                          CheckedPopupMenuItem(
+                                            value: _FeelOption.haptics,
+                                            checked: _feel.haptics,
+                                            child: Text(
+                                              _feel.haptics
+                                                  ? text.bjHapticsOn
+                                                  : text.bjHapticsOff,
+                                            ),
+                                          ),
+                                        ],
+                                        child: SizedBox(
+                                          width: 40,
+                                          height: 36,
+                                          child: Icon(
+                                            _feel.sound
+                                                ? Icons.volume_up
+                                                : Icons.volume_off,
+                                            color: AppTheme.cardIvory,
+                                            size: 19,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -741,8 +873,7 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                                     label: Text(_money(text, chip)),
                                     selected: _bet == chip,
                                     onSelected: chip <= _game.bankroll
-                                        ? (_) =>
-                                              setState(() => _table.bet = chip)
+                                        ? (_) => _selectChip(chip)
                                         : null,
                                   ),
                               ],
@@ -1039,9 +1170,8 @@ class _PileSweep extends StatelessWidget {
                 fromDiscard ? Offset(-10, discard.dy) : discard,
                 progress,
               )!;
-              return Positioned(
-                left: offset.dx,
-                top: offset.dy - math.sin(progress * math.pi) * 16,
+              return Transform.translate(
+                offset: offset - Offset(0, math.sin(progress * math.pi) * 16),
                 child: Transform.scale(
                   scale: fromDiscard ? .35 : 1 - progress * .65,
                   child: Transform.rotate(
