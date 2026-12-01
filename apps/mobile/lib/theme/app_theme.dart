@@ -17,6 +17,14 @@ abstract final class AppTheme {
   static const cardInk = Color(0xFF301F30);
   static const cardRed = Color(0xFF8B253A);
   static const cardGem = Color(0xFFB2E6DF);
+  static const steel = Color(0xFF9A9696);
+  static const ember = Color(0xFF713D38);
+  static const pulseShade = Color(0xE5080711);
+  static const display = TextStyle(
+    fontFamily: 'Kreon',
+    fontVariations: [FontVariation.weight(700)],
+    fontWeight: FontWeight.bold,
+  );
 
   static const tableBackdrop = RadialGradient(
     center: Alignment(0, -.55),

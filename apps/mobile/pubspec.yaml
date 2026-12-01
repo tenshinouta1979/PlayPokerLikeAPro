@@ -26,3 +26,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  assets:
+    - assets/fonts/Kreon-OFL.txt
+  fonts:
+    - family: Kreon
+      fonts:
+        - asset: assets/fonts/Kreon.ttf

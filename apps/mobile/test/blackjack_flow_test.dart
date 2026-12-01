@@ -65,7 +65,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
       final options = find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(Dialog),
         matching: find.byType(FilledButton),
       );
       expect(find.text('Odds Pulse'), findsOneWidget);
@@ -149,7 +149,7 @@ void main() {
 
       final quiz = await nextPulse();
       final options = find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(Dialog),
         matching: find.byType(FilledButton),
       );
       expect(options, findsNWidgets(4));
@@ -287,7 +287,7 @@ void main() {
     expect(
       tester
           .widgetList<BlackjackCard>(find.byType(BlackjackCard))
-          .where((card) => card.width == 54 && card.card == null),
+          .where((card) => card.width == 94 && card.card == null),
       hasLength(1),
     );
     expect(find.text('You · 10'), findsOneWidget);

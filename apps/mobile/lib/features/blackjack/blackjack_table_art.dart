@@ -8,7 +8,7 @@ import '../../theme/app_theme.dart';
 import '../shared/card_text.dart';
 
 class BlackjackCard extends StatelessWidget {
-  const BlackjackCard({super.key, this.card, this.width = 54});
+  const BlackjackCard({super.key, this.card, this.width = 108});
 
   final Card? card;
   final double width;
@@ -48,7 +48,10 @@ class BlackjackCard extends StatelessWidget {
               ],
               stops: [0, .42, 1],
             ),
-            border: Border.all(color: AppTheme.tableShadow),
+            border: Border.all(
+              color: AppTheme.tableShadow,
+              width: width * .037,
+            ),
             boxShadow: const [
               BoxShadow(
                 color: Colors.black54,
@@ -60,7 +63,10 @@ class BlackjackCard extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: ink.withValues(alpha: .65)),
+              border: Border.all(
+                color: AppTheme.cardBrass,
+                width: width * .025,
+              ),
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -76,25 +82,52 @@ class BlackjackCard extends StatelessWidget {
                 if (card != null)
                   Positioned(
                     top: 1,
-                    left: 3,
+                    left: width * .07,
                     child: Text(
                       card!.rank == Rank.ten ? '10' : card!.rank.symbol,
-                      style: TextStyle(
+                      style: AppTheme.display.copyWith(
                         color: ink,
-                        fontSize: width * .27,
-                        fontWeight: FontWeight.w900,
+                        fontSize: width * .30,
                         height: 1,
                       ),
                     ),
                   ),
-                Text(
-                  suit,
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: width * .47,
-                    height: 1,
+                Transform.translate(
+                  offset: Offset(0, width * .02),
+                  child: Text(
+                    suit,
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: width * .60,
+                      height: 1,
+                    ),
                   ),
                 ),
+                if (card != null && width >= 70)
+                  Positioned(
+                    bottom: width * .075,
+                    left: 0,
+                    right: 0,
+                    child: BannerPlate(
+                      fill: ink,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            suitLabel(text, card!.suit),
+                            style: AppTheme.display.copyWith(
+                              color: AppTheme.cardIvory,
+                              fontSize: width * .13,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -143,6 +176,7 @@ class TableCardMotion extends StatefulWidget {
     required this.lift,
     required this.origin,
     required this.interactive,
+    required this.width,
   });
 
   final Card? card;
@@ -150,6 +184,7 @@ class TableCardMotion extends StatefulWidget {
   final double lift;
   final Offset origin;
   final bool interactive;
+  final double width;
 
   @override
   State<TableCardMotion> createState() => _TableCardMotionState();
@@ -200,7 +235,7 @@ class _TableCardMotionState extends State<TableCardMotion>
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 145);
-    final card = BlackjackCard(card: widget.card);
+    final card = BlackjackCard(card: widget.card, width: widget.width);
     return MouseRegion(
       onEnter: widget.interactive ? (_) => _raise(true) : null,
       onExit: widget.interactive ? (_) => _raise(false) : null,
@@ -225,7 +260,9 @@ class _TableCardMotionState extends State<TableCardMotion>
                     final t = _arrival.value;
                     return Transform.scale(
                       scaleX: math.max(.025, math.cos(t * math.pi).abs()),
-                      child: t < .5 ? const BlackjackCard() : child,
+                      child: t < .5
+                          ? BlackjackCard(width: widget.width)
+                          : child,
                     );
                   }
                   final remaining =
@@ -248,45 +285,76 @@ class _TableCardMotionState extends State<TableCardMotion>
 }
 
 class TablePile extends StatelessWidget {
-  const TablePile({super.key, required this.label, this.filled = true});
+  const TablePile({
+    super.key,
+    required this.label,
+    required this.count,
+    this.filled = true,
+  });
   final String label;
+  final String count;
   final bool filled;
 
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
       ExcludeSemantics(
         child: SizedBox(
-          width: 26,
-          height: 30,
+          width: 72,
+          height: 76,
           child: Stack(
             children: [
               if (filled)
-                const Positioned(left: 4, child: BlackjackCard(width: 18)),
+                const Positioned(left: 19, child: BlackjackCard(width: 43)),
               if (filled)
-                const Positioned(top: 3, child: BlackjackCard(width: 18))
+                const Positioned(
+                  left: 12,
+                  top: 7,
+                  child: BlackjackCard(width: 43),
+                )
               else
-                Container(
-                  width: 18,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: AppTheme.cardBrass),
-                    borderRadius: BorderRadius.circular(4),
+                Positioned(
+                  left: 12,
+                  top: 7,
+                  child: Container(
+                    width: 43,
+                    height: 57,
+                    decoration: BoxDecoration(
+                      color: AppTheme.tableShadow,
+                      border: Border.all(color: AppTheme.cardBrass),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                   ),
                 ),
+              Positioned(
+                right: 0,
+                bottom: 3,
+                child: BannerPlate(
+                  fill: AppTheme.cardInk,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      count,
+                      style: AppTheme.display.copyWith(
+                        color: AppTheme.cardIvory,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
       ),
-      const SizedBox(width: 4),
-      Flexible(
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: AppTheme.cardIvory,
-            fontWeight: FontWeight.w700,
-          ),
+      Text(
+        label,
+        style: AppTheme.display.copyWith(
+          color: AppTheme.cardIvory,
+          fontSize: 12,
         ),
       ),
     ],
@@ -318,12 +386,115 @@ class TableCounter extends StatelessWidget {
         Icon(icon, size: 17, color: color),
         const SizedBox(width: 4),
         Flexible(
-          child: Text(
-            label,
-            style: TextStyle(color: color, fontWeight: FontWeight.w800),
-          ),
+          child: Text(label, style: AppTheme.display.copyWith(color: color)),
         ),
       ],
     ),
   );
+}
+
+class BannerPlate extends StatelessWidget {
+  const BannerPlate({super.key, required this.fill, required this.child});
+
+  final Color fill;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: ShapeDecoration(
+      color: fill,
+      shape: const BeveledRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(9)),
+        side: BorderSide(color: AppTheme.cardBrass),
+      ),
+      shadows: const [BoxShadow(color: Colors.black54, offset: Offset(0, 3))],
+    ),
+    child: child,
+  );
+}
+
+ButtonStyle forgedButtonStyle({
+  required bool prominent,
+  required bool enabled,
+}) => ButtonStyle(
+  backgroundColor: WidgetStatePropertyAll(
+    enabled
+        ? (prominent ? AppTheme.ember : AppTheme.tableWood)
+        : AppTheme.tableShadow,
+  ),
+  foregroundColor: WidgetStatePropertyAll(
+    enabled ? AppTheme.cardIvory : AppTheme.steel,
+  ),
+  side: WidgetStatePropertyAll(
+    BorderSide(
+      color: enabled ? AppTheme.cardBrass : AppTheme.tableFelt,
+      width: prominent ? 3 : 2,
+    ),
+  ),
+  shape: WidgetStatePropertyAll(
+    BeveledRectangleBorder(
+      borderRadius: BorderRadius.circular(prominent ? 16 : 10),
+    ),
+  ),
+  minimumSize: WidgetStatePropertyAll(Size(0, prominent ? 50 : 44)),
+  padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 6)),
+  elevation: WidgetStatePropertyAll(enabled ? (prominent ? 7 : 3) : 0),
+  shadowColor: const WidgetStatePropertyAll(Colors.black),
+  textStyle: WidgetStatePropertyAll(
+    AppTheme.display.copyWith(inherit: false, fontSize: prominent ? 22 : 15),
+  ),
+);
+
+class StageMural extends CustomPainter {
+  const StageMural();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height * .36);
+    final radius = size.width * .39;
+    final pen = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = AppTheme.cardBrass.withValues(alpha: .19);
+    for (final scale in [.70, .80, 1.0]) {
+      canvas.drawCircle(center, radius * scale, pen);
+    }
+    for (var i = 0; i < 24; i++) {
+      final angle = i * math.pi / 12;
+      final direction = Offset(math.cos(angle), math.sin(angle));
+      canvas.drawLine(
+        center + direction * radius * .91,
+        center + direction * radius,
+        pen,
+      );
+    }
+    canvas.drawPath(
+      Path()
+        ..moveTo(center.dx, center.dy - radius * .64)
+        ..lineTo(center.dx + radius * .24, center.dy)
+        ..lineTo(center.dx, center.dy + radius * .64)
+        ..lineTo(center.dx - radius * .24, center.dy)
+        ..close(),
+      pen..strokeWidth = 2,
+    );
+    final ink = Paint()..color = AppTheme.tableShadow.withValues(alpha: .62);
+    for (final right in [false, true]) {
+      double x(double fraction) =>
+          size.width * (right ? 1 - fraction : fraction);
+      canvas.drawPath(
+        Path()
+          ..moveTo(x(0), size.height * .12)
+          ..lineTo(x(.08), size.height * .22)
+          ..lineTo(x(.052), size.height * .29)
+          ..lineTo(x(.12), size.height * .53)
+          ..lineTo(x(.047), size.height * .63)
+          ..lineTo(x(.16), size.height)
+          ..lineTo(x(0), size.height)
+          ..close(),
+        ink,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(StageMural oldDelegate) => false;
 }

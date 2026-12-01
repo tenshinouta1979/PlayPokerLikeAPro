@@ -250,6 +250,8 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
+      barrierColor: AppTheme.pulseShade,
+      animationStyle: _reduceMotion ? AnimationStyle.noAnimation : null,
       builder: (_) => BlackjackPulseDialog(
         quiz: quiz,
         onAnswer: (choice, elapsed) {
@@ -381,7 +383,11 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
         child: Scaffold(
           appBar: AppBar(
             backgroundColor: AppTheme.tableShadow,
-            title: Text(text.bjTitle),
+            toolbarHeight: 44,
+            title: Text(
+              text.bjTitle,
+              style: AppTheme.display.copyWith(fontSize: 25),
+            ),
             actions: [
               TextButton(
                 onPressed: _moving
@@ -396,357 +402,405 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
           body: DecoratedBox(
             decoration: const BoxDecoration(gradient: AppTheme.tableBackdrop),
             child: SafeArea(
-              child: Center(
+              child: Align(
+                alignment: Alignment.topCenter,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 480),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            PopupMenuButton<_Mode>(
-                              tooltip: text.bjTables,
-                              enabled: betting,
-                              onSelected: _switchTable,
-                              itemBuilder: (_) => [
-                                for (final mode in _Mode.values)
-                                  PopupMenuItem(
-                                    value: mode,
-                                    child: Text(_modeName(text, mode)),
-                                  ),
-                              ],
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 10,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        _modeName(text, _mode),
-                                        style: theme.textTheme.titleSmall,
-                                      ),
-                                    ),
-                                    const Icon(Icons.arrow_drop_down),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            TweenAnimationBuilder<int>(
-                              key: ValueKey(_table),
-                              tween: IntTween(end: _game.bankroll),
-                              duration: _reduceMotion
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 250),
-                              builder: (_, balance, _) => TableCounter(
-                                icon: Icons.monetization_on,
-                                label: text.bjBankroll(_money(text, balance)),
-                                color: AppTheme.cardIvory,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Wrap(
-                          spacing: 12,
-                          children: [
-                            TableCounter(
-                              icon: Icons.diamond,
-                              label: text.bjStreak(
-                                pulses.streak,
-                                pulses.multiplier,
-                              ),
-                              color: AppTheme.cardGem,
-                            ),
-                            if (reward != null)
-                              Text(
-                                text.bjRewards(
-                                  '+${_money(text, reward.speedBonus)}',
-                                  '+${_money(text, reward.chips)}',
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        _StageReaction(
-                          shake:
-                              settled &&
-                              !_shuffling &&
-                              !_reduceMotion &&
-                              _game.results.any(
-                                (item) => item.outcome == BlackjackOutcome.bust,
-                              ),
-                          child: AnimatedContainer(
-                            duration: _reduceMotion
-                                ? Duration.zero
-                                : const Duration(milliseconds: 250),
-                            decoration: BoxDecoration(
-                              gradient: AppTheme.tableStage,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                width: 2,
-                                color: settled && net > 0 && !_shuffling
-                                    ? AppTheme.gold
-                                    : AppTheme.cardBrass,
-                              ),
-                              boxShadow: [
-                                if (settled && net > 0 && !_shuffling)
-                                  const BoxShadow(
-                                    color: Color(0x55FFD740),
-                                    blurRadius: 14,
-                                  ),
-                              ],
-                            ),
+                  child: LayoutBuilder(
+                    builder: (_, viewport) => SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          BannerPlate(
+                            fill: AppTheme.tableWood,
                             child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Stack(
-                                clipBehavior: Clip.none,
+                              padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+                              child: Column(
                                 children: [
-                                  Column(
+                                  Row(
                                     children: [
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Flexible(
-                                            child: TablePile(
-                                              label: text.bjShoe(
-                                                _game.shoe.shoeNumber,
+                                      Expanded(
+                                        child: PopupMenuButton<_Mode>(
+                                          tooltip: text.bjTables,
+                                          enabled: betting,
+                                          onSelected: _switchTable,
+                                          itemBuilder: (_) => [
+                                            for (final mode in _Mode.values)
+                                              PopupMenuItem(
+                                                value: mode,
+                                                child: Text(
+                                                  _modeName(text, mode),
+                                                ),
                                               ),
+                                          ],
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 8,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    _modeName(text, _mode),
+                                                    style: AppTheme.display
+                                                        .copyWith(fontSize: 15),
+                                                  ),
+                                                ),
+                                                const Icon(
+                                                  Icons.arrow_drop_down,
+                                                  size: 17,
+                                                ),
+                                              ],
                                             ),
                                           ),
-                                          Flexible(
-                                            child: TablePile(
-                                              label: text.bjDiscard(
-                                                _game.shoe.discardedCards,
-                                              ),
-                                              filled:
-                                                  _game.shoe.discardedCards >
-                                                      0 &&
-                                                  !_shuffling,
-                                            ),
-                                          ),
-                                        ],
+                                        ),
                                       ),
-                                      if (_mode.decks == 4)
-                                        _DiscardTray(
-                                          count: _game.shoe.discardedCards,
+                                      Flexible(
+                                        child: TweenAnimationBuilder<int>(
+                                          key: ValueKey(_table),
+                                          tween: IntTween(end: _game.bankroll),
+                                          duration: _reduceMotion
+                                              ? Duration.zero
+                                              : const Duration(
+                                                  milliseconds: 250,
+                                                ),
+                                          builder: (_, balance, _) =>
+                                              TableCounter(
+                                                icon: Icons.monetization_on,
+                                                label: text.bjBankroll(
+                                                  _money(text, balance),
+                                                ),
+                                                color: AppTheme.cardIvory,
+                                              ),
                                         ),
-                                      const Divider(),
-                                      if (_shuffling)
-                                        SizedBox(
-                                          height: 205,
-                                          child: Column(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [Text(text.bjShuffling)],
-                                          ),
-                                        )
-                                      else ...[
-                                        _CardRow(
-                                          key: ValueKey((
-                                            _table,
-                                            _handSerial,
-                                            'dealer',
-                                          )),
-                                          title: text.bjDealer,
-                                          cards: dealerCards,
-                                        ),
-                                        const SizedBox(height: 14),
-                                        if (hands.isEmpty)
-                                          _CardRow(
-                                            title: text.bjYou,
-                                            cards: const [],
-                                            fan: true,
-                                          ),
-                                        for (
-                                          var i = 0;
-                                          i < hands.length;
-                                          i++
-                                        ) ...[
-                                          if (i > 0) const SizedBox(height: 8),
-                                          _CardRow(
-                                            key: ValueKey((
-                                              _table,
-                                              _handSerial,
-                                              i,
-                                            )),
-                                            title: hands.length == 1
-                                                ? text.bjYou
-                                                : text.bjHand(i + 1),
-                                            cards: beat == null
-                                                ? hands[i]
-                                                : hands[i]
-                                                      .take((beat + 1) ~/ 2)
-                                                      .toList(),
-                                            fan: true,
-                                            active:
-                                                legal.isNotEmpty &&
-                                                _game.activeHand == i,
-                                          ),
-                                        ],
-                                      ],
+                                      ),
                                     ],
                                   ),
-                                  if (_sweep.isNotEmpty &&
-                                      (_shuffling || beat != null))
-                                    Positioned.fill(
-                                      child: IgnorePointer(
-                                        child: ExcludeSemantics(
-                                          child: _PileSweep(
-                                            cards: _sweep,
-                                            shuffle: _shuffling,
-                                          ),
+                                  Wrap(
+                                    spacing: 8,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      TableCounter(
+                                        icon: Icons.diamond,
+                                        label: text.bjStreak(
+                                          pulses.streak,
+                                          pulses.multiplier,
                                         ),
+                                        color: AppTheme.cardGem,
                                       ),
-                                    ),
+                                      if (reward != null)
+                                        Text(
+                                          text.bjRewards(
+                                            '+${_money(text, reward.speedBonus)}',
+                                            '+${_money(text, reward.chips)}',
+                                          ),
+                                          style: theme.textTheme.labelSmall,
+                                        ),
+                                    ],
+                                  ),
                                 ],
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        if (_isBankroll && _saveFailed)
-                          Text(text.bjBankrollSaveFailed),
-                        if (grade != null && !_quizOpen)
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              grade.badBet
-                                  ? text.bjBadBet
-                                  : !grade.correct
-                                  ? text.bjOffRamp
-                                  : grade.bonus > 0
-                                  ? text.bjBetBonus(_money(text, grade.bonus))
-                                  : text.bjGoodBet,
-                              style: TextStyle(
-                                color: grade.badBet
-                                    ? AppTheme.negative
-                                    : grade.correct
-                                    ? AppTheme.positive
-                                    : null,
+                          _StageReaction(
+                            shake:
+                                settled &&
+                                !_shuffling &&
+                                !_reduceMotion &&
+                                _game.results.any(
+                                  (item) =>
+                                      item.outcome == BlackjackOutcome.bust,
+                                ),
+                            child: AnimatedContainer(
+                              duration: _reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 250),
+                              height: math.max(
+                                hands.length > 1
+                                    ? 565.0
+                                    : (viewport.maxHeight < 625
+                                          ? 330.0
+                                          : 390.0),
+                                viewport.maxHeight -
+                                    (betting
+                                        ? (_isBankroll ? 347 : 240)
+                                        : (_isBankroll || coach != null
+                                              ? 244
+                                              : 207)),
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: AppTheme.tableStage,
+                                boxShadow: [
+                                  if (settled && net > 0 && !_shuffling)
+                                    const BoxShadow(
+                                      color: Color(0x55FFD740),
+                                      blurRadius: 15,
+                                    ),
+                                ],
+                              ),
+                              child: ClipRect(
+                                child: LayoutBuilder(
+                                  builder: (_, stage) => Stack(
+                                    children: [
+                                      const Positioned.fill(
+                                        child: RepaintBoundary(
+                                          child: CustomPaint(
+                                            painter: StageMural(),
+                                          ),
+                                        ),
+                                      ),
+                                      if (_shuffling)
+                                        Center(
+                                          child: Text(
+                                            text.bjShuffling,
+                                            style: AppTheme.display.copyWith(
+                                              fontSize: 28,
+                                            ),
+                                          ),
+                                        )
+                                      else ...[
+                                        Positioned(
+                                          top: 12,
+                                          left: 14,
+                                          right: 14,
+                                          child: _CardRow(
+                                            key: ValueKey((
+                                              _table,
+                                              _handSerial,
+                                              'dealer',
+                                            )),
+                                            title: text.bjDealer,
+                                            cards: dealerCards,
+                                            originY: stage.maxHeight - 101,
+                                          ),
+                                        ),
+                                        Positioned(
+                                          bottom: 8,
+                                          left: 23,
+                                          right: 23,
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              if (hands.isEmpty)
+                                                const SizedBox.shrink(),
+                                              for (final (i, hand)
+                                                  in hands.indexed)
+                                                _CardRow(
+                                                  key: ValueKey((
+                                                    _table,
+                                                    _handSerial,
+                                                    i,
+                                                  )),
+                                                  title: hands.length == 1
+                                                      ? text.bjYou
+                                                      : text.bjHand(i + 1),
+                                                  cards: beat == null
+                                                      ? hand
+                                                      : hand
+                                                            .take(
+                                                              (beat + 1) ~/ 2,
+                                                            )
+                                                            .toList(),
+                                                  fan: true,
+                                                  compact: hands.length > 1,
+                                                  originY:
+                                                      hands.length > 1 && i == 0
+                                                      ? 193
+                                                      : 100,
+                                                  active:
+                                                      legal.isNotEmpty &&
+                                                      _game.activeHand == i,
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                      Positioned(
+                                        left: 3,
+                                        bottom: 6,
+                                        child: TablePile(
+                                          label: text.bjShoe(
+                                            _game.shoe.shoeNumber,
+                                          ),
+                                          count: NumberFormat.decimalPattern(
+                                            text.localeName,
+                                          ).format(_game.shoe.remaining),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        right: 3,
+                                        bottom: 6,
+                                        child: TablePile(
+                                          label: text.bjDiscard(
+                                            _game.shoe.discardedCards,
+                                          ),
+                                          count: NumberFormat.decimalPattern(
+                                            text.localeName,
+                                          ).format(_game.shoe.discardedCards),
+                                          filled:
+                                              _game.shoe.discardedCards > 0 &&
+                                              !_shuffling,
+                                        ),
+                                      ),
+                                      if (_mode.decks == 4)
+                                        Positioned(
+                                          right: 5,
+                                          top: stage.maxHeight * .52,
+                                          width: 132,
+                                          child: _DiscardTray(
+                                            count: _game.shoe.discardedCards,
+                                          ),
+                                        ),
+                                      if (_sweep.isNotEmpty &&
+                                          (_shuffling || beat != null))
+                                        Positioned.fill(
+                                          child: IgnorePointer(
+                                            child: ExcludeSemantics(
+                                              child: _PileSweep(
+                                                cards: _sweep,
+                                                shuffle: _shuffling,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        if (coach != null)
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              _coachText(text, coach),
-                              style: TextStyle(
-                                color: coach.correct
-                                    ? AppTheme.positive
-                                    : AppTheme.negative,
-                              ),
-                            ),
-                          ),
-                        if (!_shuffling && settled)
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              text.bjSettlement(
-                                outcomes.join(text.bjOutcomeSeparator),
-                                net > 0
-                                    ? '+${_money(text, net)}'
-                                    : _money(text, net),
-                              ),
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: net > 0
-                                    ? AppTheme.positive
-                                    : (net < 0 ? AppTheme.negative : null),
-                              ),
-                            ),
-                          ),
-                        if (betting && _runOver) ...[
-                          Text(text.bjRunOver(_money(text, _game.bankroll))),
-                          FilledButton(
-                            onPressed: _reset,
-                            child: Text(text.bjRestartRun),
-                          ),
-                        ] else if (betting) ...[
-                          const SizedBox(height: 8),
-                          Text(text.bjBet),
-                          if (_isBankroll) Text(text.bjBetRamp),
-                          Wrap(
-                            spacing: 8,
-                            children: [
-                              for (final chip in chips)
-                                ChoiceChip(
-                                  label: Text(_money(text, chip)),
-                                  selected: _bet == chip,
-                                  onSelected: chip <= _game.bankroll
-                                      ? (_) => setState(() => _table.bet = chip)
+                          const SizedBox(height: 12),
+                          if (_isBankroll && _saveFailed)
+                            Text(text.bjBankrollSaveFailed),
+                          if (grade != null && !_quizOpen)
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                grade.badBet
+                                    ? text.bjBadBet
+                                    : !grade.correct
+                                    ? text.bjOffRamp
+                                    : grade.bonus > 0
+                                    ? text.bjBetBonus(_money(text, grade.bonus))
+                                    : text.bjGoodBet,
+                                style: TextStyle(
+                                  color: grade.badBet
+                                      ? AppTheme.negative
+                                      : grade.correct
+                                      ? AppTheme.positive
                                       : null,
                                 ),
-                            ],
-                          ),
-                          if (_game.bankroll < _chips.first)
+                              ),
+                            ),
+                          if (coach != null)
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                _coachText(text, coach),
+                                style: TextStyle(
+                                  color: coach.correct
+                                      ? AppTheme.positive
+                                      : AppTheme.negative,
+                                ),
+                              ),
+                            ),
+                          if (!_shuffling && settled)
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                text.bjSettlement(
+                                  outcomes.join(text.bjOutcomeSeparator),
+                                  net > 0
+                                      ? '+${_money(text, net)}'
+                                      : _money(text, net),
+                                ),
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: net > 0
+                                      ? AppTheme.positive
+                                      : (net < 0 ? AppTheme.negative : null),
+                                ),
+                              ),
+                            ),
+                          if (betting && _runOver) ...[
+                            Text(text.bjRunOver(_money(text, _game.bankroll))),
                             FilledButton(
                               onPressed: _reset,
-                              child: Text(text.bjReset),
-                            )
-                          else
-                            FilledButton(
-                              onPressed: _canDeal ? _deal : null,
-                              child: Text(text.bjDeal),
+                              child: Text(text.bjRestartRun),
                             ),
-                          if (_isBankroll)
-                            TextButton(
-                              onPressed: _reset,
-                              child: Text(text.bjResetRun),
-                            ),
-                        ] else ...[
-                          const SizedBox(height: 8),
-                          LayoutBuilder(
-                            builder: (_, box) => Wrap(
+                          ] else if (betting) ...[
+                            const SizedBox(height: 8),
+                            Text(text.bjBet),
+                            if (_isBankroll) Text(text.bjBetRamp),
+                            Wrap(
                               spacing: 8,
-                              runSpacing: 4,
+                              children: [
+                                for (final chip in chips)
+                                  ChoiceChip(
+                                    label: Text(_money(text, chip)),
+                                    selected: _bet == chip,
+                                    onSelected: chip <= _game.bankroll
+                                        ? (_) =>
+                                              setState(() => _table.bet = chip)
+                                        : null,
+                                  ),
+                              ],
+                            ),
+                            if (_game.bankroll < _chips.first)
+                              FilledButton(
+                                onPressed: _reset,
+                                child: Text(text.bjReset),
+                              )
+                            else
+                              FilledButton(
+                                style: forgedButtonStyle(
+                                  prominent: true,
+                                  enabled: _canDeal,
+                                ),
+                                onPressed: _canDeal ? _deal : null,
+                                child: Text(text.bjDeal),
+                              ),
+                            if (_isBankroll)
+                              TextButton(
+                                onPressed: _reset,
+                                child: Text(text.bjResetRun),
+                              ),
+                          ] else ...[
+                            const SizedBox(height: 8),
+                            Row(
+                              spacing: 5,
                               children: [
                                 for (final (action, label) in [
                                   (BlackjackAction.hit, text.bjHit),
-                                  (BlackjackAction.stand, text.bjStand),
                                   (BlackjackAction.doubleDown, text.bjDouble),
                                   (BlackjackAction.split, text.bjSplit),
+                                  (BlackjackAction.stand, text.bjStand),
                                 ])
-                                  SizedBox(
-                                    width: math.max(0, (box.maxWidth - 8) / 2),
+                                  Expanded(
+                                    flex: action == BlackjackAction.stand
+                                        ? 15
+                                        : 10,
                                     child: OutlinedButton(
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: AppTheme.cardIvory,
-                                        backgroundColor: AppTheme.tableWood,
-                                        disabledBackgroundColor:
-                                            AppTheme.tableShadow,
-                                        side: BorderSide(
-                                          color: legal.contains(action)
-                                              ? AppTheme.cardBrass
-                                              : AppTheme.tableFelt,
-                                          width: 2,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            9,
-                                          ),
-                                        ),
-                                        minimumSize: const Size(0, 46),
-                                        textStyle: const TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                        ),
+                                      style: forgedButtonStyle(
+                                        prominent:
+                                            action == BlackjackAction.stand,
+                                        enabled: legal.contains(action),
                                       ),
                                       onPressed: legal.contains(action)
                                           ? () => _act(action)
                                           : null,
-                                      child: Text(label),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(label),
+                                      ),
                                     ),
                                   ),
                               ],
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -785,22 +839,30 @@ class _DiscardTray extends StatelessWidget {
     return Semantics(
       label: text.bjTray,
       excludeSemantics: true,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(text.bjTray),
-          const SizedBox(width: 8),
-          for (var deck = 0; deck < 4; deck++) ...[
-            Expanded(
-              child: LinearProgressIndicator(
-                value: ((count - 52 * deck) / 52).clamp(0.0, 1.0),
-                color: AppTheme.gold,
-                backgroundColor: AppTheme.background,
-                minHeight: 8,
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-            if (deck < 3) const SizedBox(width: 3),
-          ],
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(text.bjTray),
+          ),
+          const SizedBox(height: 3),
+          Row(
+            spacing: 3,
+            children: [
+              for (var deck = 0; deck < 4; deck++)
+                Expanded(
+                  child: LinearProgressIndicator(
+                    value: ((count - 52 * deck) / 52).clamp(0.0, 1.0),
+                    color: AppTheme.gold,
+                    backgroundColor: AppTheme.background,
+                    minHeight: 6,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -814,27 +876,41 @@ class _CardRow extends StatelessWidget {
     required this.cards,
     this.fan = false,
     this.active = false,
+    this.compact = false,
+    required this.originY,
   });
 
   final String title;
   final List<Card?> cards;
   final bool fan;
   final bool active;
+  final bool compact;
+  final double originY;
 
   @override
   Widget build(BuildContext context) {
     final shown = cards.whereType<Card>().toList();
     final text = AppLocalizations.of(context);
     final value = blackjackValue(shown);
+    final width = fan ? (compact ? 84.0 : 108.0) : 94.0;
     return Column(
       children: [
-        Text(
-          shown.isEmpty ? title : text.bjTotal(title, value.total),
-          style: TextStyle(color: active ? AppTheme.gold : null),
+        BannerPlate(
+          fill: active ? AppTheme.ember : AppTheme.tableWood,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 3),
+            child: Text(
+              shown.isEmpty ? title : text.bjTotal(title, value.total),
+              style: AppTheme.display.copyWith(
+                color: active ? AppTheme.cardIvory : AppTheme.cardBrass,
+                fontSize: 19,
+              ),
+            ),
+          ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         SizedBox(
-          height: fan ? 91 : 77,
+          height: width * 1.34 + (fan ? 19 : 0),
           child: LayoutBuilder(
             builder: (_, bounds) => Stack(
               clipBehavior: Clip.none,
@@ -846,15 +922,19 @@ class _CardRow extends StatelessWidget {
                         ? Duration.zero
                         : const Duration(milliseconds: 145),
                     curve: Curves.easeOutCubic,
-                    left: _slot(bounds.maxWidth, i, cards.length, fan),
-                    top: fan ? 7 : 2,
+                    left: _slot(bounds.maxWidth, i, cards.length, fan, width),
+                    top: 0,
                     child: TableCardMotion(
+                      width: width,
                       card: card,
-                      angle: fan ? _spread(i, cards.length) * .025 : 0,
-                      lift: fan ? _spread(i, cards.length).abs() * .17 : 0,
+                      angle: fan ? _spread(i, cards.length) * .036 : 0,
+                      lift: fan
+                          ? math.pow(_spread(i, cards.length), 2).toDouble() *
+                                .09
+                          : 0,
                       origin: Offset(
-                        -17 - _slot(bounds.maxWidth, i, cards.length, fan),
-                        fan ? -171 : -70,
+                        6 - _slot(bounds.maxWidth, i, cards.length, fan, width),
+                        originY,
                       ),
                       interactive: fan && active,
                     ),
@@ -870,12 +950,12 @@ class _CardRow extends StatelessWidget {
 
 double _spread(int i, int count) => count < 2 ? 0 : 2 * i / (count - 1) - 1;
 
-double _slot(double width, int i, int count, bool fan) {
+double _slot(double width, int i, int count, bool fan, double cardWidth) {
   final step = math.min(
-    fan ? 43.0 : 59.0,
-    (width - 60) / math.max(1, count - 1),
+    fan ? cardWidth * .61 : cardWidth + 7,
+    (width - cardWidth) / math.max(1, count - 1),
   );
-  return (width - 54) / 2 + (i - (count - 1) / 2) * step;
+  return (width - cardWidth) / 2 + (i - (count - 1) / 2) * step;
 }
 
 class _StageReaction extends StatefulWidget {
@@ -941,10 +1021,13 @@ class _PileSweep extends StatelessWidget {
             duration: Duration(milliseconds: shuffle ? 640 : 235),
             child: BlackjackCard(card: card),
             builder: (_, t, child) {
-              final discard = Offset(bounds.maxWidth - 106, -16);
+              final discard = Offset(
+                bounds.maxWidth - 91,
+                bounds.maxHeight - 135,
+              );
               final start = Offset(
-                _slot(bounds.maxWidth, index, count, fan),
-                fan ? 163 : 73,
+                _slot(bounds.maxWidth, index, count, fan, 108),
+                fan ? bounds.maxHeight - 166 : 55,
               );
               final fromDiscard = shuffle && t > .4;
               final phase = shuffle
@@ -953,7 +1036,7 @@ class _PileSweep extends StatelessWidget {
               final progress = Curves.easeInOutCubic.transform(phase);
               final offset = Offset.lerp(
                 fromDiscard ? discard : start,
-                fromDiscard ? const Offset(-18, -16) : discard,
+                fromDiscard ? Offset(-10, discard.dy) : discard,
                 progress,
               )!;
               return Positioned(

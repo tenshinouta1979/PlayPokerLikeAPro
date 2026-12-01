@@ -8,6 +8,7 @@ import 'package:poker_engine/poker_engine.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import 'blackjack_table_art.dart';
 
 class BlackjackPulseDialog extends StatefulWidget {
   const BlackjackPulseDialog({
@@ -121,59 +122,135 @@ class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
         },
         child: Focus(
           autofocus: true,
-          child: AlertDialog(
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 24,
-            ),
-            contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            backgroundColor: AppTheme.tableShadow,
-            surfaceTintColor: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: const BorderSide(color: AppTheme.cardBrass, width: 2),
-            ),
-            title: Text(odds ? text.bjOddsPulse : text.bjPulse),
-            content: SingleChildScrollView(
-              child: SizedBox(
-                width: 360,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(question),
-                    const SizedBox(height: 12),
-                    Row(
-                      spacing: 6,
+          child: Dialog.fullscreen(
+            backgroundColor: Colors.transparent,
+            child: SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 22,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (final (i, choice) in quiz.choices.indexed)
-                          Expanded(
-                            child: _AnswerCard(
-                              label: text.bjChoice(i + 1, choiceLabel(choice)),
-                              onPressed: reward == null
-                                  ? () => _choose(i)
-                                  : null,
-                              result: reward == null
-                                  ? null
-                                  : choice == quiz.answer
-                                  ? AppTheme.positive
-                                  : choice == _selected
-                                  ? AppTheme.negative
-                                  : null,
-                              chosen: choice == _selected,
+                        BannerPlate(
+                          fill: AppTheme.ember,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 33,
+                              vertical: 7,
+                            ),
+                            child: Text(
+                              odds ? text.bjOddsPulse : text.bjPulse,
+                              style: AppTheme.display.copyWith(
+                                fontSize: 35,
+                                color: AppTheme.cardIvory,
+                              ),
                             ),
                           ),
+                        ),
+                        const SizedBox(height: 24),
+                        Text(
+                          question,
+                          textAlign: TextAlign.center,
+                          style: AppTheme.display.copyWith(
+                            fontSize: 24,
+                            color: AppTheme.cardIvory,
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        Row(
+                          spacing: 7,
+                          children: [
+                            for (final (i, choice) in quiz.choices.indexed)
+                              Expanded(
+                                child: TweenAnimationBuilder<double>(
+                                  tween: Tween(
+                                    begin:
+                                        MediaQuery.disableAnimationsOf(context)
+                                        ? 1
+                                        : 0,
+                                    end: 1,
+                                  ),
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                      ? Duration.zero
+                                      : Duration(milliseconds: 240 + i * 65),
+                                  builder: (_, elapsed, child) {
+                                    final delay = i * .15;
+                                    final t = Curves.easeOutCubic.transform(
+                                      ((elapsed - delay) / (1 - delay)).clamp(
+                                        0.0,
+                                        1.0,
+                                      ),
+                                    );
+                                    return Transform.translate(
+                                      offset: Offset(0, (1 - t) * 56),
+                                      child: Opacity(opacity: t, child: child),
+                                    );
+                                  },
+                                  child: _AnswerCard(
+                                    label: text.bjChoice(
+                                      i + 1,
+                                      choiceLabel(choice),
+                                    ),
+                                    keyHint: numeric.format(i + 1),
+                                    value:
+                                        quiz.kind == BlackjackPulseKind.betSize
+                                        ? text.bjBetUnits(choice)
+                                        : choiceLabel(choice),
+                                    caption:
+                                        quiz.kind ==
+                                                BlackjackPulseKind.betSize &&
+                                            (choice == 1 || choice == 8)
+                                        ? choiceLabel(choice)
+                                        : null,
+                                    onPressed: reward == null
+                                        ? () => _choose(i)
+                                        : null,
+                                    result: reward == null
+                                        ? null
+                                        : choice == quiz.answer
+                                        ? AppTheme.positive
+                                        : choice == _selected
+                                        ? AppTheme.negative
+                                        : null,
+                                    chosen: choice == _selected,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        SizedBox(
+                          height: 81,
+                          child: feedback == null
+                              ? null
+                              : Column(
+                                  children: [
+                                    Semantics(
+                                      liveRegion: true,
+                                      child: SizedBox(
+                                        width: double.infinity,
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(feedback),
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: _close,
+                                      child: Text(text.bjContinue),
+                                    ),
+                                  ],
+                                ),
+                        ),
                       ],
                     ),
-                    if (feedback != null) ...[
-                      const SizedBox(height: 8),
-                      Semantics(liveRegion: true, child: Text(feedback)),
-                      TextButton(
-                        onPressed: _close,
-                        child: Text(text.bjContinue),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -187,12 +264,18 @@ class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
 class _AnswerCard extends StatefulWidget {
   const _AnswerCard({
     required this.label,
+    required this.keyHint,
+    required this.value,
+    required this.caption,
     required this.onPressed,
     required this.result,
     required this.chosen,
   });
 
   final String label;
+  final String keyHint;
+  final String value;
+  final String? caption;
   final VoidCallback? onPressed;
   final Color? result;
   final bool chosen;
@@ -211,65 +294,131 @@ class _AnswerCardState extends State<_AnswerCard> {
     final raised =
         widget.onPressed != null && _hovered ||
         widget.chosen && result == AppTheme.positive;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: TweenAnimationBuilder<double>(
-        key: ValueKey(result),
-        tween: Tween(
-          begin: result == AppTheme.negative && !reduced ? 0 : 1,
-          end: 1,
-        ),
-        duration: reduced ? Duration.zero : const Duration(milliseconds: 270),
-        builder: (_, t, child) => Transform.translate(
-          offset: Offset(math.sin(t * math.pi * 6) * (1 - t) * 5, 0),
-          child: child,
-        ),
-        child: AnimatedSlide(
-          offset: raised && !reduced ? const Offset(0, -.055) : Offset.zero,
-          duration: reduced ? Duration.zero : const Duration(milliseconds: 130),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(9),
-              boxShadow: [
-                if (result != null)
-                  BoxShadow(
-                    color: result.withValues(alpha: .55),
-                    blurRadius: 9,
-                  ),
-              ],
-            ),
-            child: FilledButton.tonal(
-              onPressed: widget.onPressed,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppTheme.cardPaper,
-                foregroundColor: AppTheme.cardInk,
-                disabledBackgroundColor: result ?? AppTheme.tableFelt,
-                disabledForegroundColor: result == null
-                    ? AppTheme.cardIvory
-                    : AppTheme.cardInk,
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                minimumSize: const Size(0, 94),
-                shape: RoundedRectangleBorder(
+    return Semantics(
+      label: widget.label,
+      button: true,
+      enabled: widget.onPressed != null,
+      onTap: widget.onPressed,
+      excludeSemantics: true,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: TweenAnimationBuilder<double>(
+          key: ValueKey(result),
+          tween: Tween(
+            begin: result == AppTheme.negative && !reduced ? 0 : 1,
+            end: 1,
+          ),
+          duration: reduced ? Duration.zero : const Duration(milliseconds: 270),
+          builder: (_, t, child) => Transform.translate(
+            offset: Offset(math.sin(t * math.pi * 6) * (1 - t) * 5, 0),
+            child: child,
+          ),
+          child: AnimatedSlide(
+            offset: raised && !reduced
+                ? Offset(0, widget.chosen ? -.14 : -.075)
+                : Offset.zero,
+            duration: reduced
+                ? Duration.zero
+                : const Duration(milliseconds: 130),
+            child: AnimatedScale(
+              scale: raised && !reduced ? 1.085 : 1,
+              duration: reduced
+                  ? Duration.zero
+                  : const Duration(milliseconds: 140),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(9),
+                  boxShadow: [
+                    if (result != null)
+                      BoxShadow(
+                        color: result.withValues(alpha: .55),
+                        blurRadius: 9,
+                      ),
+                  ],
                 ),
-                side: BorderSide(color: result ?? AppTheme.cardBrass, width: 2),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const ExcludeSemantics(
-                    child: Text('✦', style: TextStyle(fontSize: 20)),
-                  ),
-                  const SizedBox(height: 6),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      widget.label,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                child: FilledButton.tonal(
+                  onPressed: widget.onPressed,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.cardPaper,
+                    foregroundColor: AppTheme.cardInk,
+                    disabledBackgroundColor: result ?? AppTheme.tableFelt,
+                    disabledForegroundColor: result == null
+                        ? AppTheme.cardIvory
+                        : AppTheme.cardInk,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 8,
+                    ),
+                    minimumSize: const Size(0, 145),
+                    shape: BeveledRectangleBorder(
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    side: BorderSide(
+                      color: result ?? AppTheme.cardBrass,
+                      width: 3,
                     ),
                   ),
-                ],
+                  child: SizedBox(
+                    height: 126,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Positioned(
+                          top: 0,
+                          left: 1,
+                          child: BannerPlate(
+                            fill: AppTheme.cardInk,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 1,
+                              ),
+                              child: Text(
+                                widget.keyHint,
+                                style: AppTheme.display.copyWith(
+                                  color: AppTheme.cardIvory,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 32,
+                          child: Text(
+                            '✦',
+                            style: TextStyle(
+                              color: Colors.black26,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 17),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              widget.value,
+                              style: AppTheme.display.copyWith(fontSize: 43),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 4,
+                          left: 0,
+                          right: 0,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              widget.caption ?? '◆',
+                              style: AppTheme.display.copyWith(fontSize: 12),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

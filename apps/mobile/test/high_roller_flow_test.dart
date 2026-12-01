@@ -122,9 +122,12 @@ void main() {
       final count = game.shoe.trueCount.round();
       final answer = count > 0 ? '+$count' : '$count';
       final before = game.bankroll;
+      final label = RegExp(r'^\[[1-4]\]\s+' + RegExp.escape(answer) + r'$');
       await tester.tap(
-        find.textContaining(
-          RegExp(r'^\[[1-4]\]\s+' + RegExp.escape(answer) + r'$'),
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              label.hasMatch(widget.properties.label ?? ''),
         ),
       );
       await tester.pumpAndSettle();
