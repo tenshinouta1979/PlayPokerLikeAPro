@@ -4,12 +4,14 @@ import 'package:poker_engine/poker_engine.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/blackjack_feel_settings.dart';
+import 'data/blackjack_run_store.dart';
 import 'data/daily_repository.dart';
 import 'data/high_roller_bankroll.dart';
 import 'data/supabase_training.dart';
 import 'data/synced_progress.dart';
 import 'data/training_cloud.dart';
 import 'features/blackjack/blackjack_feedback.dart';
+import 'features/blackjack/blackjack_run_screen.dart';
 import 'features/blackjack/blackjack_screen.dart';
 import 'features/counting/counting_controller.dart';
 import 'features/counting/counting_progress.dart';
@@ -27,6 +29,8 @@ Future<void> main() async {
   final bankroll = await highRoller.load();
   final feelSettings = BlackjackFeelSettings(preferences);
   final feel = await feelSettings.load();
+  final runs = BlackjackRunStore(preferences);
+  await runs.load();
   final cloud = await SupabaseTraining.configured();
   runApp(
     PokerMindApp(
@@ -41,6 +45,7 @@ Future<void> main() async {
       blackjackFeedback: DeviceBlackjackFeedback(),
       blackjackFeel: feel,
       saveBlackjackFeel: feelSettings.save,
+      blackjackRuns: runs,
     ),
   );
 }
@@ -62,6 +67,7 @@ class PokerMindApp extends StatelessWidget {
     this.blackjackFeedback,
     this.blackjackFeel = defaultBlackjackFeel,
     this.saveBlackjackFeel,
+    this.blackjackRuns,
   });
 
   final CountingProgressRepository? progressRepository;
@@ -78,6 +84,7 @@ class PokerMindApp extends StatelessWidget {
   final BlackjackFeedback? blackjackFeedback;
   final BlackjackFeel blackjackFeel;
   final Future<void> Function(BlackjackFeel)? saveBlackjackFeel;
+  final BlackjackRunStore? blackjackRuns;
 
   @override
   Widget build(BuildContext context) {
@@ -94,6 +101,14 @@ class PokerMindApp extends StatelessWidget {
         feedback: blackjackFeedback,
         initialFeel: blackjackFeel,
         saveFeel: saveBlackjackFeel,
+        runBuilder: blackjackRuns == null
+            ? null
+            : (feel) => BlackjackRunScreen(
+                store: blackjackRuns!,
+                feel: feel,
+                feedback: blackjackFeedback,
+                saveFeel: saveBlackjackFeel,
+              ),
         pokerBuilder: (_) => TrainingShell(
           repository: progressRepository,
           clock: clock,

@@ -108,6 +108,14 @@ to visitors.
 - Open **Table feedback** (the speaker in the table ribbon) to toggle sound and haptics independently. Both are on by default; effects play at a moderate volume. Settings stay on this device. Browsers wait for a gameplay gesture before playing sounds and do not vibrate.
 - All Blackjack effects are original synthesized audio. The bundled mono WAV files are generated from scratch by [tool/generate_blackjack_sfx.py](tool/generate_blackjack_sfx.py); run it with Python 3 to regenerate them. No third-party recordings or sound libraries are used.
 
+### Blackjack Run
+
+- **Start Run** opens a seeded nine-floor map. Pick an adjacent lane at each floor. Start with $500 in virtual chips; less than $10 ends the run. Practice tables and Poker remain separate.
+- Clear five hands at Rookie, Casino or Sharp; Elite takes six hands, 85% shoe penetration, harder pulse cadence, and a $100 finish. The eight-hand High-Roller Boss requires $150 at the finish. Choose one of three unowned perks after clearing a table. Rest restores chips or doubles an eligible perk's effect, shops sell perks, and events offer a safe reward or a riskier pick.
+- The score adds 100 per cleared floor, twice the count-accuracy percentage, the bet-ramp accuracy percentage, and 15 per best-streak step. Bets are graded against the same $10-unit ramp as High-Roller Practice, adjusted for the bankroll and any High Stakes perk. Odds questions can build a streak but do not count toward count accuracy.
+- Progress and best score stay on this device. Reload from the map, a perk choice, or the last fully settled hand and its pulse; an interrupted hand is replayed from its opening wager with the same shoe. **Abandon** clears the current run without changing the best score.
+- For a short three-floor walkthrough, build with `--dart-define=BLACKJACK_SHORT_RUN=true`. Short runs do not set the best score.
+
 ## Chapter 1: Card counting
 
 - Train starts with the 10-card stage. Both players start with two cards. On your turn, draw one and pick one of your three cards to discard. The opponent then draws and discards a randomly chosen card face up, keeping two cards hidden. Play until the draw pile runs out; only the latest discard is visible during play.

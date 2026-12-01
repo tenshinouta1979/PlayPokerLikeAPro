@@ -32,13 +32,18 @@ BlackjackValue blackjackValue(Iterable<Card> cards) {
 
 final class BlackjackShoe {
   BlackjackShoe(
-      {this.deckCount = 1, int? seed, Iterable<Card> openingCards = const []})
+      {this.deckCount = 1,
+      int? seed,
+      this.penetration = 75,
+      Iterable<Card> openingCards = const []})
       : _random = Random(seed) {
     RangeError.checkValueInInterval(deckCount, 1, 4, 'deckCount');
+    RangeError.checkValueInInterval(penetration, 1, 90, 'penetration');
     _shuffle(openingCards);
   }
 
   final int deckCount;
+  final int penetration;
   final Random _random;
   final _remaining = <Card>[];
   final _exposed = <Card>[];
@@ -59,7 +64,7 @@ final class BlackjackShoe {
   int get runningCount => _runningCount;
   double get remainingDecks => remaining / 52;
   double get trueCount => remaining == 0 ? 0 : runningCount / remainingDecks;
-  bool get cutCardReached => dealtCards * 4 >= deckCount * 52 * 3;
+  bool get cutCardReached => dealtCards * 100 >= deckCount * 52 * penetration;
 
   void _shuffle([Iterable<Card> openingCards = const []]) {
     final opening = openingCards.toList();

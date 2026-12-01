@@ -43,13 +43,15 @@ typedef BlackjackPulseReward = ({
 });
 
 final class BlackjackPulseSession {
-  BlackjackPulseSession({int? seed}) : _random = Random(seed) {
+  BlackjackPulseSession({int? seed, int initialStreak = 0})
+      : _random = Random(seed),
+        _streak = initialStreak {
     _schedule();
   }
 
   final Random _random;
   late int _handsUntilPulse;
-  int _streak = 0;
+  int _streak;
   BlackjackPulse? _pending;
   BlackjackPulseReward? _lastReward;
   var _askCountNext = true;
@@ -65,6 +67,9 @@ final class BlackjackPulseSession {
     if (!_isDue()) return null;
     return _pending = _question(shoe);
   }
+
+  BlackjackPulse? runCount(BlackjackShoe shoe, {bool trueCountOnly = false}) =>
+      _pending = _question(shoe, trueCountOnly: trueCountOnly);
 
   BlackjackPulse? bankrollHandCompleted(BlackjackSession game) {
     if (game.bankroll < highRollerUnit || !_isDue()) return null;
@@ -86,9 +91,10 @@ final class BlackjackPulseSession {
     );
   }
 
-  BlackjackPulse? firstPlayerDecision(BlackjackSession game) {
+  BlackjackPulse? firstPlayerDecision(BlackjackSession game,
+      {bool immediate = false}) {
     final odds = blackjackNextCardOdds(game);
-    if (odds == null || !_isDue()) return null;
+    if (odds == null || (!immediate && !_isDue())) return null;
     final (kind, favorable) =
         odds.bust > 0 && (odds.tenValue == 0 || _random.nextBool())
             ? (BlackjackPulseKind.bustChance, odds.bust)
@@ -185,7 +191,8 @@ final class BlackjackPulseSession {
     return null;
   }
 
-  BlackjackPulseReward answer(int choice, Duration elapsed) {
+  BlackjackPulseReward answer(int choice, Duration elapsed,
+      {bool preserveStreak = false}) {
     final pulse = _pending;
     if (pulse == null) throw StateError('No pending pulse.');
     if (!pulse.choices.contains(choice)) {
@@ -194,7 +201,11 @@ final class BlackjackPulseSession {
     if (elapsed.isNegative) throw ArgumentError.value(elapsed, 'elapsed');
     _pending = null;
     final correct = choice == pulse.answer;
-    _streak = correct ? _streak + 1 : 0;
+    _streak = correct
+        ? _streak + 1
+        : preserveStreak
+            ? _streak
+            : 0;
     final speedBonus =
         correct && elapsed <= const Duration(seconds: 6) ? 100 : 0;
     return _lastReward = (
