@@ -6,11 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:poker_engine/poker_engine.dart';
 
+import '../../data/blackjack_stats_repository.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import 'blackjack_feedback.dart';
 import 'blackjack_pulse_dialog.dart';
 import 'blackjack_run_labels.dart';
+import 'blackjack_stats_screen.dart';
 import 'blackjack_table_art.dart';
 
 enum _Mode {
@@ -40,6 +42,11 @@ class BlackjackScreen extends StatefulWidget {
     this.run,
     this.onRunChanged,
     this.runBuilder,
+    this.stats,
+    this.daily,
+    this.scoredDaily = false,
+    this.now,
+    this.bestRun,
     required this.pokerBuilder,
   });
 
@@ -55,6 +62,11 @@ class BlackjackScreen extends StatefulWidget {
   final BlackjackRun? run;
   final VoidCallback? onRunChanged;
   final Widget Function(BlackjackFeel)? runBuilder;
+  final BlackjackStatsRepository? stats;
+  final BlackjackDaily? daily;
+  final bool scoredDaily;
+  final DateTime Function()? now;
+  final int Function()? bestRun;
   final WidgetBuilder pokerBuilder;
 
   @override
@@ -69,6 +81,7 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
         widget.session ?? BlackjackSession(),
         widget.pulseSeed,
       ),
+    if (widget.daily case final daily?) _Mode.casino: _dailyTable(daily),
     if (widget.sharpSession case final session?)
       _Mode.sharp: _Table(session, widget.pulseSeed),
     if (widget.highRollerSession case final session?)
@@ -86,7 +99,11 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
     RunStop.boss => _Mode.bankroll,
     _ => _Mode.casino,
   };
-  late _Mode _mode = widget.run == null ? _Mode.rookie : _runMode(widget.run!);
+  late _Mode _mode = widget.daily != null
+      ? _Mode.casino
+      : widget.run == null
+      ? _Mode.rookie
+      : _runMode(widget.run!);
   BlackjackRun? get _run => widget.run;
   final _runActions = <BlackjackAction>[];
   int _runBonus = 0;
@@ -104,10 +121,21 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
   Timer? _timer;
   final _focus = FocusNode();
   late var _feel = widget.initialFeel;
+  late bool _scoredDaily = widget.scoredDaily;
+  bool _dailyFinished = false;
+  bool _dailyComplete = false;
+  int? _dailyScore;
+  bool _leaving = false;
+  static int _resultSerial = 0;
+  DateTime _now() => (widget.now?.call() ?? DateTime.now()).toUtc();
+  BlackjackDaily get _today => BlackjackDaily(_now());
+  BlackjackMetrics get _metrics => _run?.metrics ?? _table.metrics;
+  bool get _homeTable => _run == null && widget.daily == null;
 
   bool get _moving =>
       _shuffling ||
       _quizOpen ||
+      _leaving ||
       _runFinishing ||
       _dealBeat != null ||
       _game.phase == BlackjackPhase.dealer;
@@ -177,6 +205,21 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
       _table.pulses = BlackjackPulseSession(
         seed: run.pulseSeed ^ run.hands,
         initialStreak: run.streak,
+      );
+    }
+    if (widget.stats != null && _run == null) {
+      final target =
+          highRollerRamp(highRollerWagerCount(_game)) * highRollerUnit;
+      final available = _isBankroll || widget.daily != null
+          ? [for (final units in highRollerBetUnits) units * highRollerUnit]
+          : _chips;
+      _metrics.decision(
+        BlackjackSkill.ramp,
+        _bet ==
+            available.lastWhere(
+              (wager) => wager <= target && wager <= _game.bankroll,
+              orElse: () => 0,
+            ),
       );
     }
     if (_game.dealerCards.isNotEmpty) _sound(BlackjackCue.discard);
@@ -253,8 +296,20 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
     final bankroll = _game.bankroll;
     if (_run != null) _runActions.add(action);
     setState(() {
-      if (_mode == _Mode.sharp) {
-        final strategy = blackjackSharpPlay(_game)!;
+      final strategy = (_mode == _Mode.sharp || widget.stats != null)
+          ? blackjackSharpPlay(_game)
+          : null;
+      if (widget.stats != null && strategy != null) {
+        if (strategy.deviationThreshold == null) {
+          _metrics.decision(BlackjackSkill.basic, action == strategy.basic);
+        } else {
+          _metrics.decision(
+            BlackjackSkill.deviation,
+            action == strategy.recommended,
+          );
+        }
+      }
+      if (_mode == _Mode.sharp && strategy != null) {
         final correct = action == strategy.recommended;
         final bonus = correct && strategy.deviationThreshold != null ? 200 : 0;
         _table.coach = (strategy: strategy, correct: correct, bonus: bonus);
@@ -312,13 +367,28 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
     widget.pulseSeed,
   );
 
-  void _reset() {
+  _Table _dailyTable(BlackjackDaily daily) => _Table(
+    BlackjackSession(shoe: BlackjackShoe(deckCount: 4, seed: daily.seed)),
+    daily.seed ^ 23857,
+  );
+
+  void _restartDaily() => setState(() {
+    _tables[_mode] = _dailyTable(widget.daily!);
+    _scoredDaily = false;
+    _dailyFinished = false;
+    _dailyComplete = false;
+    _dailyScore = null;
+  });
+
+  Future<void> _reset() async {
+    if (!await _leavePractice(restart: true)) return;
     setState(() => _tables[_mode] = _newTable(_mode));
     _saveBankroll();
   }
 
-  void _switchTable(_Mode mode) {
+  Future<void> _switchTable(_Mode mode) async {
     if (_moving || !_game.canBet || mode == _mode) return;
+    if (!await _leavePractice()) return;
     setState(() {
       _tables.putIfAbsent(
         mode,
@@ -359,6 +429,14 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
       unawaited(_finishRunHand());
       return;
     }
+    if (widget.stats != null) {
+      _metrics.hands++;
+      _metrics.net += _game.net + _table.trainingBonus;
+    }
+    if (widget.daily != null) {
+      unawaited(_finishDailyHand());
+      return;
+    }
     if (_mode == _Mode.sharp || _isBankroll) {
       if (_table.trainingBonus > 0) {
         setState(() {
@@ -376,6 +454,127 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
     }
     final quiz = _table.pulses.handCompleted(_game.shoe);
     if (quiz != null) _showPulse(quiz);
+  }
+
+  Future<void> _finishDailyHand() async {
+    final quiz = _table.pulses.runCount(
+      _game.shoe,
+      trueCountOnly: _metrics.hands.isEven,
+    );
+    if (quiz != null) await _showPulse(quiz);
+    if (!mounted || _metrics.hands < BlackjackDaily.hands) return;
+    await _finishDaily(complete: true);
+  }
+
+  Future<void> _finishDaily({required bool complete}) async {
+    if (_dailyFinished || _leaving) return;
+    if (_metrics.hands == 0) {
+      Navigator.pop(context, _feel);
+      return;
+    }
+    final daily = widget.daily!;
+    final score = complete && _scoredDaily
+        ? daily.score(_metrics, _game.bankroll)
+        : null;
+    final stamp = _now();
+    setState(() => _leaving = true);
+    await widget.stats!.record(
+      BlackjackSessionResult(
+        'daily-${stamp.microsecondsSinceEpoch}-${_resultSerial++}',
+        BlackjackActivity.daily,
+        stamp,
+        _metrics,
+        dailyKey: score == null ? null : daily.key,
+        dailyScore: score,
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      _dailyScore = score;
+      _dailyFinished = true;
+      _dailyComplete = complete;
+      _leaving = false;
+    });
+  }
+
+  Future<bool> _leavePractice({bool restart = false}) async {
+    final repo = widget.stats;
+    if (_leaving) return false;
+    if (!_homeTable || repo == null || _metrics.hands == 0) return mounted;
+    if (_moving || !_game.canBet) return false;
+    final metrics = _metrics;
+    final stamp = _now();
+    setState(() {
+      _leaving = true;
+      _table.metrics = BlackjackMetrics();
+    });
+    await repo.record(
+      BlackjackSessionResult(
+        'practice-${stamp.microsecondsSinceEpoch}-${_resultSerial++}',
+        BlackjackActivity.values[_mode.index],
+        stamp,
+        metrics,
+      ),
+    );
+    if (!mounted) return false;
+    final proceed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          body: BlackjackSummary(
+            metrics: metrics,
+            title: AppLocalizations.of(context).statsSession,
+            onAgain: () => Navigator.pop(context, restart),
+            onHome: () => Navigator.pop(context, !restart),
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return false;
+    setState(() => _leaving = false);
+    _focus.requestFocus();
+    return proceed == true;
+  }
+
+  Future<void> _openDaily() async {
+    if (!await _leavePractice()) return;
+    final today = _today;
+    setState(() => _leaving = true);
+    final scored = await widget.stats!.claimDaily(today.key);
+    if (!mounted) return;
+    final feel = await Navigator.of(context).push<BlackjackFeel>(
+      MaterialPageRoute(
+        builder: (_) => BlackjackScreen(
+          daily: today,
+          scoredDaily: scored,
+          stats: widget.stats,
+          now: widget.now,
+          feedback: widget.feedback,
+          initialFeel: _feel,
+          saveFeel: widget.saveFeel,
+          pokerBuilder: widget.pokerBuilder,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      _feel = feel ?? _feel;
+      _leaving = false;
+    });
+    _focus.requestFocus();
+  }
+
+  Future<void> _openStats() async {
+    if (!await _leavePractice() || !mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => BlackjackStatsScreen(
+          records: widget.stats!.records,
+          today: _today,
+          legacyBest: widget.bestRun?.call() ?? 0,
+        ),
+      ),
+    );
+    if (mounted) _focus.requestFocus();
   }
 
   Future<void> _finishRunHand() async {
@@ -438,6 +637,15 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
             elapsed,
             preserveStreak: preserve,
           );
+          if (widget.stats != null) {
+            _metrics.pulse(
+              quiz.kind,
+              reward.correct,
+              elapsed,
+              forgiven: preserve,
+            );
+            if (run == null) _metrics.net += reward.chips;
+          }
           _sound(reward.correct ? BlackjackCue.correct : BlackjackCue.wrong);
           if (reward.correct) {
             _buzz(BlackjackBuzz.medium);
@@ -520,6 +728,24 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
   @override
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context);
+    final daily = widget.daily;
+    final records = _homeTable ? widget.stats?.records : null;
+    final today = records == null ? null : _today;
+    if (_dailyFinished) {
+      return Scaffold(
+        body: BlackjackSummary(
+          metrics: _metrics,
+          title: text.statsDaily,
+          subtitle: _dailyScore != null
+              ? text.runScore(_dailyScore!)
+              : _dailyComplete
+              ? text.statsDailyPractice
+              : text.statsDailyIncomplete,
+          onAgain: _restartDaily,
+          onHome: () => Navigator.pop(context, _feel),
+        ),
+      );
+    }
     final theme = Theme.of(context);
     final dealer = _game.dealerCards;
     final hands = _game.playerHands;
@@ -547,13 +773,13 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
             8000,
             if (run.perks.contains(RunPerk.cap)) 9000,
           ]
-        : _isBankroll
+        : _isBankroll || daily != null
         ? [for (final units in highRollerBetUnits) units * highRollerUnit]
         : _chips;
     final grade = _practiceBankroll && !_runOver
         ? (betting ? _gradeBet() : _table.wagerGrade)
         : null;
-    return CallbackShortcuts(
+    final table = CallbackShortcuts(
       bindings: {
         const SingleActivator(
           LogicalKeyboardKey.keyH,
@@ -585,9 +811,18 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
           appBar: AppBar(
             backgroundColor: AppTheme.tableShadow,
             toolbarHeight: 44,
+            leading: daily == null
+                ? null
+                : BackButton(
+                    onPressed: betting
+                        ? () => _finishDaily(complete: false)
+                        : null,
+                  ),
             title: Text(
               run != null
                   ? runStopLabel(text, run.node!.stop)
+                  : daily != null
+                  ? text.statsDaily
                   : widget.runBuilder != null
                   ? text.runPractice
                   : text.bjTitle,
@@ -609,7 +844,8 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                   ),
                   onPressed: !_moving && _game.canBet
                       ? () async {
-                          final feel = await Navigator.of(context)
+                          if (!await _leavePractice() || !mounted) return;
+                          final feel = await Navigator.of(this.context)
                               .push<BlackjackFeel>(
                                 MaterialPageRoute(
                                   builder: (_) => buildRun(_feel),
@@ -622,13 +858,17 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                       : null,
                   child: Text(text.runStart),
                 ),
-              if (run == null)
+              if (_homeTable)
                 TextButton(
-                  onPressed: _moving
+                  onPressed: !betting
                       ? null
-                      : () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(builder: widget.pokerBuilder),
-                        ),
+                      : () async {
+                          if (!await _leavePractice() || !mounted) return;
+                          await Navigator.of(this.context).push<void>(
+                            MaterialPageRoute(builder: widget.pokerBuilder),
+                          );
+                          if (mounted) _focus.requestFocus();
+                        },
                   child: Text(text.bjPoker),
                 ),
             ],
@@ -646,6 +886,42 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (records != null && today != null)
+                            BannerPlate(
+                              fill: AppTheme.tableWood,
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: TextButton(
+                                      onPressed: betting ? _openDaily : null,
+                                      child: Text(
+                                        records.played(today.key)
+                                            ? text.statsDailyDone
+                                            : records.attempted(today.key)
+                                            ? text.statsDailyPractice
+                                            : text.statsDailyReady,
+                                        style: AppTheme.display,
+                                      ),
+                                    ),
+                                  ),
+                                  Flexible(
+                                    child: TextButton(
+                                      onPressed: betting ? _openStats : null,
+                                      child: Text(text.bjStatsTitle),
+                                    ),
+                                  ),
+                                  if (_metrics.hands > 0)
+                                    Flexible(
+                                      child: TextButton(
+                                        onPressed: betting
+                                            ? _leavePractice
+                                            : null,
+                                        child: Text(text.statsEnd),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
                           BannerPlate(
                             fill: AppTheme.tableWood,
                             child: Padding(
@@ -657,7 +933,7 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                                       Expanded(
                                         child: PopupMenuButton<_Mode>(
                                           tooltip: text.bjTables,
-                                          enabled: betting && run == null,
+                                          enabled: betting && _homeTable,
                                           onSelected: _switchTable,
                                           itemBuilder: (_) => [
                                             for (final mode in _Mode.values)
@@ -676,7 +952,11 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                                               children: [
                                                 Flexible(
                                                   child: Text(
-                                                    run == null
+                                                    daily != null
+                                                        ? (_scoredDaily
+                                                              ? text.statsDailyScored
+                                                              : text.statsDailyPractice)
+                                                        : run == null
                                                         ? _modeName(text, _mode)
                                                         : runStopLabel(
                                                             text,
@@ -756,6 +1036,13 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                                     crossAxisAlignment:
                                         WrapCrossAlignment.center,
                                     children: [
+                                      if (daily != null)
+                                        Text(
+                                          text.runHands(
+                                            _metrics.hands,
+                                            BlackjackDaily.hands,
+                                          ),
+                                        ),
                                       TableCounter(
                                         icon: Icons.diamond,
                                         label: text.bjStreak(
@@ -1041,7 +1328,8 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                           ] else if (betting) ...[
                             const SizedBox(height: 8),
                             Text(text.bjBet),
-                            if (_isBankroll) Text(text.bjBetRamp),
+                            if (_isBankroll || daily != null)
+                              Text(text.bjBetRamp),
                             Wrap(
                               spacing: 8,
                               children: [
@@ -1118,6 +1406,16 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
         ),
       ),
     );
+    if (daily == null) return table;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && betting) {
+          unawaited(_finishDaily(complete: false));
+        }
+      },
+      child: table,
+    );
   }
 }
 
@@ -1129,6 +1427,7 @@ class _Table {
       );
 
   final BlackjackSession game;
+  BlackjackMetrics metrics = BlackjackMetrics();
   BlackjackPulseSession pulses;
   int bet = _BlackjackScreenState._chips.first;
   int trainingBonus = 0;

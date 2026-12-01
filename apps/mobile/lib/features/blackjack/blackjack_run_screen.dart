@@ -6,11 +6,13 @@ import 'package:intl/intl.dart';
 import 'package:poker_engine/poker_engine.dart';
 
 import '../../data/blackjack_run_store.dart';
+import '../../data/blackjack_stats_repository.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import 'blackjack_feedback.dart';
 import 'blackjack_run_labels.dart';
 import 'blackjack_screen.dart';
+import 'blackjack_stats_screen.dart';
 import 'blackjack_table_art.dart';
 
 class BlackjackRunScreen extends StatefulWidget {
@@ -20,12 +22,16 @@ class BlackjackRunScreen extends StatefulWidget {
     required this.feel,
     this.feedback,
     this.saveFeel,
+    this.stats,
+    this.now,
   });
 
   final BlackjackRunStore store;
   final BlackjackFeel feel;
   final BlackjackFeedback? feedback;
   final Future<void> Function(BlackjackFeel)? saveFeel;
+  final BlackjackStatsRepository? stats;
+  final DateTime Function()? now;
 
   @override
   State<BlackjackRunScreen> createState() => _BlackjackRunScreenState();
@@ -42,18 +48,44 @@ class _BlackjackRunScreenState extends State<BlackjackRunScreen> {
     if (_run == null) {
       _newRun();
       unawaited(widget.store.save());
+    } else if (_run!.ended) {
+      _record(_run!, scored: !_run!.short);
     }
   }
 
   void _change(VoidCallback action) {
     setState(action);
+    _checkpoint();
+  }
+
+  void _checkpoint() {
     unawaited(widget.store.save());
+    final run = _run;
+    if (run != null && run.ended) _record(run, scored: !run.short);
+  }
+
+  void _record(BlackjackRun run, {required bool scored}) {
+    final stats = widget.stats;
+    if (stats == null || run.metrics.hands == 0) return;
+    unawaited(
+      stats.record(
+        BlackjackSessionResult(
+          run.statsId ?? 'run-${run.seed}',
+          BlackjackActivity.run,
+          (widget.now?.call() ?? DateTime.now()).toUtc(),
+          run.metrics,
+          runScore: scored ? run.score : null,
+        ),
+      ),
+    );
   }
 
   void _newRun() {
+    final seed = _short ? 100 : Random().nextInt(0x7fffffff);
     widget.store.run = BlackjackRun(
-      _short ? 100 : Random().nextInt(0x7fffffff),
+      seed,
       short: _short,
+      statsId: 'run-$seed-${DateTime.now().microsecondsSinceEpoch}',
     );
   }
 
@@ -77,7 +109,8 @@ class _BlackjackRunScreenState extends State<BlackjackRunScreen> {
           canPop: false,
           child: BlackjackScreen(
             run: run,
-            onRunChanged: () => unawaited(widget.store.save()),
+            onRunChanged: _checkpoint,
+            stats: widget.stats,
             feedback: widget.feedback,
             initialFeel: _feel,
             saveFeel: (feel) async {
@@ -111,7 +144,31 @@ class _BlackjackRunScreenState extends State<BlackjackRunScreen> {
         ],
       ),
     );
-    if (mounted && confirm == true) _change(() => widget.store.run = null);
+    if (mounted && confirm == true) {
+      final run = _run!;
+      _record(run, scored: false);
+      _change(() => widget.store.run = null);
+      if (widget.stats != null && run.metrics.hands > 0) {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (context) => Scaffold(
+              body: BlackjackSummary(
+                metrics: run.metrics,
+                title: t.runDefeat,
+                onAgain: () {
+                  Navigator.pop(context);
+                  _start();
+                },
+                onHome: () {
+                  Navigator.pop(context);
+                  Navigator.pop(this.context, _feel);
+                },
+              ),
+            ),
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -208,12 +265,25 @@ class _BlackjackRunScreenState extends State<BlackjackRunScreen> {
           ),
           Text(t.runFloors(run.cleared, run.floors)),
           Text(t.runAccuracy(run.countAccuracy, run.wagerAccuracy)),
-          Text(t.runStreak(run.bestStreak)),
+          if (widget.stats == null)
+            Text(t.runStreak(run.bestStreak))
+          else
+            BlackjackMetricsView(metrics: run.metrics, compact: true),
           Text(
             t.runScore(run.score),
             style: AppTheme.display.copyWith(fontSize: 25),
           ),
-          _button(t.runStart, _start),
+          Wrap(
+            spacing: 10,
+            children: [
+              _button(widget.stats == null ? t.runStart : t.statsAgain, _start),
+              if (widget.stats != null)
+                TextButton(
+                  onPressed: () => Navigator.pop(context, _feel),
+                  child: Text(t.statsHome),
+                ),
+            ],
+          ),
         ],
       ),
     ),

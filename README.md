@@ -116,6 +116,13 @@ to visitors.
 - Progress and best score stay on this device. Reload from the map, a perk choice, or the last fully settled hand and its pulse; an interrupted hand is replayed from its opening wager with the same shoe. **Abandon** clears the current run without changing the best score.
 - For a short three-floor walkthrough, build with `--dart-define=BLACKJACK_SHORT_RUN=true`. Short runs do not set the best score.
 
+### Blackjack Stats and Daily Challenge
+
+- **End session** shows a compact summary and banks that session in **Stats**. Switching tables or leaving for another page also offers the summary. Stats keeps lifetime metrics, the last 20 sessions, and local top-five count streaks and Daily scores. Run results appear there too; no server or account is needed.
+- Pulse accuracy is grouped by aces, tens, running count, true count, odds, and bet sizing. Fast answers are correct answers within six seconds, as a percentage of all answers. Count streaks count only count questions. Strategy grades use the documented S17 baseline and supported count deviations. Wagers use the largest offered and affordable bet at or below the published ramp.
+- **Daily** provides a four-deck shoe and pulse generator seeded by the UTC date. Play four hands with a count pulse after each. Starting reserves the day's one scored attempt; leaving it incomplete does not earn a score or extend the streak. Later attempts use the same seed for practice, without changing the Daily ranking. The score adds ending whole-dollar chips, running- and true-count accuracy and ramp percentages, and 15 points per best count-streak step.
+- The seven-day strip marks completed scored attempts. Today's streak remains active if you completed yesterday and have not yet played today. Poker progress and rankings remain separate.
+
 ## Chapter 1: Card counting
 
 - Train starts with the 10-card stage. Both players start with two cards. On your turn, draw one and pick one of your three cards to discard. The opponent then draws and discards a randomly chosen card face up, keeping two cards hidden. Play until the draw pile runs out; only the latest discard is visible during play.
