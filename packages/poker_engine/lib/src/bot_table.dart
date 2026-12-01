@@ -192,12 +192,18 @@ final class BotTableSession {
   int _button = -1;
   int _number = 0;
   int _revision = 0;
+  int _heroBonus = 0;
 
   List<BotTableView> get history => List.unmodifiable(_history);
   BotTableView get view => BotTableView._(this, _hand.view(viewer: 0));
   bool get canDeal =>
       _stacks[hero] > 0 && _stacks.skip(1).any((stack) => stack > 0);
   bool get canRebuy => _stacks.contains(0);
+
+  void awardHeroBonus(int chips) {
+    if (view.complete) throw StateError('The hand is complete.');
+    _heroBonus += RangeError.checkNotNegative(chips, 'chips');
+  }
 
   void rebuyBusted() {
     _requireBetweenHands();
@@ -300,6 +306,8 @@ final class BotTableSession {
     for (var i = 0; i < seatCount; i++) {
       _stacks[i] = current.seats[i].stack;
     }
+    _stacks[hero] += _heroBonus;
+    _heroBonus = 0;
     _history.add(current);
   }
 }

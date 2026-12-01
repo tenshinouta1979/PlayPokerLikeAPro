@@ -1,10 +1,11 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:poker_engine/poker_engine.dart';
 import 'package:poker_mind_pro/features/bot_table/bot_table_controller.dart';
 import 'package:poker_mind_pro/features/bot_table/bot_table_screen.dart';
+import 'package:poker_mind_pro/features/bot_table/poker_pulse_dialog.dart';
 import 'package:poker_mind_pro/l10n/generated/app_localizations.dart';
 import 'package:poker_mind_pro/main.dart';
 import 'package:poker_mind_pro/theme/app_theme.dart';
@@ -132,6 +133,7 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: BotTableScreen(
+              pulseSeed: 24,
               createController: () => controller = BotTableController(
                 seed: fixture.seed,
                 move: (turn) => SynchronousFuture(decideBotTableTurn(turn)),
@@ -180,6 +182,162 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Call ${fixture.previous}'), findsNothing);
+      },
+    );
+  }
+
+  testWidgets('Poker pulse pauses actions and resumes the same decision', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    late BotTableController controller;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: BotTableScreen(
+          pulseSeed: 24,
+          createController: () => controller = BotTableController(
+            seed: 66,
+            move: (turn) => SynchronousFuture(decideBotTableTurn(turn)),
+            analyze: (turn) =>
+                SynchronousFuture(analyzeBotTableHero(turn, iterations: 1)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final popup = find.byType(PokerPulseDialog);
+    for (var action = 0; action < 48 && popup.evaluate().isEmpty; action++) {
+      await tester.sendKeyEvent(
+        controller.view.complete
+            ? LogicalKeyboardKey.enter
+            : LogicalKeyboardKey.keyC,
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Poker Pulse'), findsOneWidget);
+    final before = controller.view;
+    expect(before.heroTurn, isTrue);
+    expect(before.street, anyOf(BettingStreet.flop, BettingStreet.turn));
+    void expectSameDecision() {
+      final current = controller.view;
+      expect(current.number, before.number);
+      expect(current.street, before.street);
+      expect(current.actor, before.actor);
+      expect(current.board, before.board);
+      expect(current.pot, before.pot);
+      expect(current.legal!.toCall, before.legal!.toCall);
+      expect(current.actions, before.actions);
+      expect(current.seats.first.stack, before.seats.first.stack);
+    }
+
+    for (final key in [
+      LogicalKeyboardKey.keyF,
+      LogicalKeyboardKey.keyC,
+      LogicalKeyboardKey.keyR,
+      LogicalKeyboardKey.enter,
+      LogicalKeyboardKey.escape,
+    ]) {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+      expect(popup, findsOneWidget);
+      expectSameDecision();
+    }
+    final pulse = tester.widget<PokerPulseDialog>(popup).pulse;
+    final keys = [
+      LogicalKeyboardKey.digit1,
+      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit3,
+      LogicalKeyboardKey.digit4,
+    ];
+    await tester.sendKeyEvent(keys[pulse.choices.indexOf(pulse.answer)]);
+    await tester.pumpAndSettle();
+    expect(find.text('Correct!'), findsOneWidget);
+    expectSameDecision();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(popup, findsNothing);
+    expect(find.text('Streak 1'), findsOneWidget);
+    expect(find.text('+35 quiz chips'), findsOneWidget);
+    expect(find.text('Fast +10'), findsOneWidget);
+    expectSameDecision();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.pumpAndSettle();
+    expect(
+      controller.view.actions[before.actions.length].action.type,
+      ActionType.fold,
+    );
+  });
+
+  for (final correct in [true, false]) {
+    testWidgets(
+      'decision percentages only appear after a ${correct ? 'correct' : 'missed'} answer',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final table = BotTableSession(seed: 15);
+        while (!table.view.heroTurn) {
+          table.applyBotMove(decideBotTableTurn(table.turn()));
+        }
+        final spot = table.view;
+        final toCall = spot.legal!.toCall;
+        final pulse = PokerPulse.generate(
+          PokerPulseKind.decision,
+          hero: const [
+            Card(Suit.spades, Rank.ace),
+            Card(Suit.spades, Rank.king),
+          ],
+          board: const [
+            Card(Suit.spades, Rank.queen),
+            Card(Suit.spades, Rank.jack),
+            Card(Suit.spades, Rank.ten),
+          ],
+          pot: spot.pot,
+          toCall: toCall,
+          opponents: 1,
+          seed: 42,
+        )!;
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PokerPulseDialog(
+              pulse: pulse,
+              spot: spot,
+              onAnswer: (choice, _) {
+                expect(choice, correct ? pulse.answer : 1);
+                return (correct: correct, fast: false, streak: 0, chips: 0);
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Pot: ${spot.pot}'), findsOneWidget);
+        expect(find.text('Call $toCall'), findsOneWidget);
+        expect(find.textContaining('%'), findsNothing);
+        final keys = [
+          LogicalKeyboardKey.digit1,
+          LogicalKeyboardKey.digit2,
+          LogicalKeyboardKey.digit3,
+          LogicalKeyboardKey.digit4,
+        ];
+        await tester.sendKeyEvent(
+          keys[pulse.choices.indexOf(correct ? pulse.answer : 1)],
+        );
+        await tester.pumpAndSettle();
+        final result = correct
+            ? 'Correct!'
+            : 'Not quite — the answer was Call · Enough equity.';
+        expect(
+          find.text(
+            '$result · Est. equity 100% / need ${pulse.potOddsPercent}%',
+          ),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
       },
     );
   }
