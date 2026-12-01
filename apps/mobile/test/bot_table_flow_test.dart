@@ -176,7 +176,11 @@ void main() {
             .amount!;
         final toCall = betTo - paid;
         expect(view.legal!.toCall, toCall);
-        expect(find.text('Call $toCall'), findsOneWidget);
+        final callLabel = find.text('Call $toCall');
+        expect(
+          find.descendant(of: find.byType(BotTableScreen), matching: callLabel),
+          findsOneWidget,
+        );
         expect(
           find.widgetWithText(FilledButton, 'Call $toCall [C]'),
           findsOneWidget,
@@ -255,13 +259,30 @@ void main() {
     ];
     await tester.sendKeyEvent(keys[pulse.choices.indexOf(pulse.answer)]);
     await tester.pumpAndSettle();
-    expect(find.text('Correct!'), findsOneWidget);
+    expect(find.textContaining('Correct!'), findsOneWidget);
     expectSameDecision();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
+    if (pulse.followUp case final followUp?) {
+      expect(tester.widget<PokerPulseDialog>(popup).pulse, followUp);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      expectSameDecision();
+      await tester.sendKeyEvent(
+        keys[followUp.choices.indexOf(followUp.answer)],
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+    }
     expect(popup, findsNothing);
-    expect(find.text('Streak 1'), findsOneWidget);
-    expect(find.text('+35 quiz chips'), findsOneWidget);
+    expect(
+      find.text(pulse.followUp == null ? 'Streak 1' : 'Streak 2'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(pulse.followUp == null ? '+35 quiz chips' : '+80 quiz chips'),
+      findsOneWidget,
+    );
     expect(find.text('Fast +10'), findsOneWidget);
     expectSameDecision();
     await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
@@ -278,28 +299,15 @@ void main() {
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(390, 844));
         addTearDown(() => tester.binding.setSurfaceSize(null));
-        final table = BotTableSession(seed: 15);
-        while (!table.view.heroTurn) {
-          table.applyBotMove(decideBotTableTurn(table.turn()));
-        }
-        final spot = table.view;
+        final table = BotTableSession(
+          seed: 66,
+          stacks: [10000, 0, 10000, 0, 0, 0],
+        );
+        final (spot, pulse) = _continuationSpot(table);
         final toCall = spot.legal!.toCall;
-        final pulse = PokerPulse.generate(
-          PokerPulseKind.decision,
-          hero: const [
-            Card(Suit.spades, Rank.ace),
-            Card(Suit.spades, Rank.king),
-          ],
-          board: const [
-            Card(Suit.spades, Rank.queen),
-            Card(Suit.spades, Rank.jack),
-            Card(Suit.spades, Rank.ten),
-          ],
-          pot: spot.pot,
-          toCall: toCall,
-          opponents: 1,
-          seed: 42,
-        )!;
+        final choice = correct
+            ? pulse.answer
+            : pulse.choices.firstWhere((value) => value != pulse.answer);
         await tester.pumpWidget(
           MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -308,7 +316,7 @@ void main() {
               pulse: pulse,
               spot: spot,
               onAnswer: (choice, _) {
-                expect(choice, correct ? pulse.answer : 1);
+                expect(choice, correct ? pulse.answer : isNot(pulse.answer));
                 return (correct: correct, fast: false, streak: 0, chips: 0);
               },
             ),
@@ -317,23 +325,32 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Pot: ${spot.pot}'), findsOneWidget);
         expect(find.text('Call $toCall'), findsOneWidget);
-        expect(find.textContaining('%'), findsNothing);
+        expect(find.textContaining('%'), findsOneWidget);
+        expect(
+          find.text('About ${pulse.equityPercent}% equity. Call or fold?'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('need ${pulse.potOddsPercent}%'),
+          findsNothing,
+        );
+        expect(find.textContaining(' EV'), findsNothing);
         final keys = [
           LogicalKeyboardKey.digit1,
           LogicalKeyboardKey.digit2,
           LogicalKeyboardKey.digit3,
           LogicalKeyboardKey.digit4,
         ];
-        await tester.sendKeyEvent(
-          keys[pulse.choices.indexOf(correct ? pulse.answer : 1)],
-        );
+        await tester.sendKeyEvent(keys[pulse.choices.indexOf(choice)]);
         await tester.pumpAndSettle();
         final result = correct
             ? 'Correct!'
-            : 'Not quite — the answer was Call · Enough equity.';
+            : pulse.answer == 0
+            ? 'Not quite — the answer was Call · Enough equity.'
+            : 'Not quite — the answer was Fold · Too little equity.';
         expect(
-          find.text(
-            '$result · Est. equity 100% / need ${pulse.potOddsPercent}%',
+          find.textContaining(
+            '$result · Est. equity ${pulse.equityPercent}% · need ${pulse.potOddsPercent}% · call ',
           ),
           findsOneWidget,
         );
@@ -358,4 +375,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1-Deck Rookie Table'), findsOneWidget);
   });
+}
+
+(BotTableView, PokerPulse) _continuationSpot(BotTableSession table) {
+  while (table.view.number < 30) {
+    final view = table.view;
+    if (PokerPulse.generate(PokerPulseKind.decision, view, seed: 42)
+        case final pulse?) {
+      return (view, pulse);
+    }
+    if (view.complete) {
+      if (!table.canDeal) table.rebuyBusted();
+      table.deal();
+    } else if (view.heroTurn) {
+      final turn = table.turn();
+      table.actHero(
+        turn,
+        view.legal!.canCheck
+            ? const PlayerAction.check()
+            : const PlayerAction.call(),
+        analyzeBotTableHero(turn, iterations: 1),
+      );
+    } else {
+      table.applyBotMove(decideBotTableTurn(table.turn()));
+    }
+  }
+  throw StateError('No continuation spot for the seeded game.');
 }

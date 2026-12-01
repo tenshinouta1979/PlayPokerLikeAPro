@@ -5,6 +5,7 @@ import 'package:poker_engine/poker_engine.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../blackjack/blackjack_pulse_dialog.dart';
 import '../blackjack/blackjack_table_art.dart';
+import 'bot_table_text.dart';
 
 class PokerPulseDialog extends StatelessWidget {
   const PokerPulseDialog({
@@ -25,68 +26,78 @@ class PokerPulseDialog extends StatelessWidget {
     final percents = NumberFormat.percentPattern(t.localeName);
     final isDecision = pulse.kind == PokerPulseKind.decision;
     String percent(int value) => percents.format(value / 100);
+    String signed(int value) =>
+        value > 0 ? '+${numbers.format(value)}' : numbers.format(value);
     final question = switch (pulse.kind) {
-      PokerPulseKind.outs => t.pokerAskOuts,
       PokerPulseKind.potOdds => t.pokerAskPotOdds,
-      PokerPulseKind.winChance => t.pokerAskWinChance(
-        spot.seats.where((seat) => seat.hand?.folded == false).length - 1,
+      PokerPulseKind.winChance => t.pokerAskWinChance,
+      PokerPulseKind.drawOdds =>
+        pulse.draw == HandCategory.flush
+            ? t.pokerAskFlushDraw
+            : t.pokerAskStraightDraw,
+      PokerPulseKind.decision => t.pokerAskDecision(
+        percent(pulse.equityPercent!),
       ),
-      PokerPulseKind.handStrength => t.pokerAskStrength,
-      PokerPulseKind.cardsSeen => t.pokerAskSeen(switch (pulse.suit) {
-        Suit.spades => t.suitSpades,
-        Suit.hearts => t.suitHearts,
-        Suit.diamonds => t.suitDiamonds,
-        Suit.clubs => t.suitClubs,
-        null => switch (pulse.rank!) {
-          Rank.jack => t.rankJack,
-          Rank.queen => t.rankQueen,
-          Rank.king => t.rankKing,
-          Rank.ace => t.rankAce,
-          final rank => t.rankNumber(rank.value),
-        },
-      }),
-      PokerPulseKind.decision => t.pokerAskDecision,
+      PokerPulseKind.bestAction => t.pokerAskBestAction,
+      PokerPulseKind.betSizing => t.pokerAskSizing(
+        percent(pulse.equityPercent!),
+      ),
+      PokerPulseKind.callEv => t.pokerAskCallEv(percent(pulse.equityPercent!)),
     };
     String choiceLabel(int value) => switch (pulse.kind) {
-      PokerPulseKind.outs || PokerPulseKind.cardsSeen => numbers.format(value),
-      PokerPulseKind.potOdds || PokerPulseKind.winChance => percent(value),
-      PokerPulseKind.handStrength => switch (HandCategory.values[value]) {
-        HandCategory.highCard => t.pokerHighCard,
-        HandCategory.pair => t.pokerOnePair,
-        HandCategory.twoPair => t.pokerTwoPair,
-        HandCategory.threeOfAKind => t.pokerTrips,
-        HandCategory.straight => t.pokerStraight,
-        HandCategory.flush => t.pokerFlush,
-        HandCategory.fullHouse => t.pokerFullHouse,
-        HandCategory.fourOfAKind => t.pokerQuads,
-        HandCategory.straightFlush => t.pokerStraightFlush,
+      PokerPulseKind.betSizing => numbers.format(value),
+      PokerPulseKind.callEv => signed(value),
+      PokerPulseKind.potOdds ||
+      PokerPulseKind.winChance ||
+      PokerPulseKind.drawOdds => percent(value),
+      PokerPulseKind.bestAction => switch (value) {
+        0 => t.botFold,
+        1 => t.pokerPulseCall,
+        2 => t.pokerRaiseHalf,
+        _ => t.pokerRaiseFull,
       },
       PokerPulseKind.decision => value < 2 ? t.pokerPulseCall : t.botFold,
     };
-    String? choiceCaption(int value) => !isDecision
-        ? null
-        : value.isEven
-        ? t.pokerEquityEnough
-        : t.pokerEquityLow;
+    String? choiceCaption(int value) => switch (pulse.kind) {
+      PokerPulseKind.decision =>
+        value.isEven ? t.pokerEquityEnough : t.pokerEquityLow,
+      PokerPulseKind.bestAction when value >= 2 => t.botRaise,
+      _ => null,
+    };
+    final showPot =
+        pulse.kind != PokerPulseKind.drawOdds &&
+        pulse.kind != PokerPulseKind.winChance;
+    final showCards =
+        !isDecision &&
+        pulse.kind != PokerPulseKind.potOdds &&
+        pulse.kind != PokerPulseKind.callEv &&
+        pulse.kind != PokerPulseKind.betSizing;
 
     return TablePulseDialog(
       title: t.pokerPulse,
       question: question,
+      hint: pulse.kind == PokerPulseKind.bestAction ? t.pokerActionModel : null,
       alignment: isDecision ? Alignment.topCenter : Alignment.center,
-      details: switch (pulse.kind) {
-        PokerPulseKind.potOdds || PokerPulseKind.decision => Wrap(
-          spacing: 12,
-          alignment: WrapAlignment.center,
-          children: [
-            Text(t.botPot(numbers.format(spot.pot))),
+      details: Wrap(
+        spacing: 10,
+        runSpacing: 4,
+        alignment: WrapAlignment.center,
+        children: [
+          if (showPot) Text(t.botPot(numbers.format(spot.pot))),
+          if (showPot && spot.legal!.toCall > 0)
             Text(t.botCall(numbers.format(spot.legal!.toCall))),
+          if (pulse.opponent case final seat? when !isDecision) ...[
+            Text(playerName(t, seat)),
+            for (final play in [pulse.preflopPlay, pulse.postflopPlay])
+              if (play != null)
+                Text(
+                  t.pokerRangePlay(
+                    streetName(t, play.street),
+                    playName(t, play),
+                  ),
+                ),
           ],
-        ),
-        _ => Wrap(
-          spacing: 14,
-          runSpacing: 6,
-          alignment: WrapAlignment.center,
-          children: [
+          if (showCards)
             for (final cards in [spot.seats.first.hand!.holeCards, spot.board])
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -96,9 +107,8 @@ class PokerPulseDialog extends StatelessWidget {
                     BlackjackCard(card: card, width: 35),
                 ],
               ),
-          ],
-        ),
-      },
+        ],
+      ),
       choices: [
         for (final value in pulse.choices)
           (value: choiceLabel(value), caption: choiceCaption(value)),
@@ -111,13 +121,32 @@ class PokerPulseDialog extends StatelessWidget {
         final result = reward.correct
             ? t.bjCorrect
             : t.bjIncorrect(caption == null ? value : '$value · $caption');
-        return isDecision
-            ? t.pokerDecisionFeedback(
-                result,
-                percent(pulse.equityPercent!),
-                percent(pulse.potOddsPercent!),
-              )
-            : result;
+        final detail = switch (pulse.kind) {
+          PokerPulseKind.decision => t.pokerDecisionFeedback(
+            percent(pulse.equityPercent!),
+            percent(pulse.potOddsPercent!),
+            signed(pulse.evChips!),
+          ),
+          PokerPulseKind.drawOdds => t.pokerDrawFeedback(
+            equity(t, pulse.drawProbability!),
+            pulse.outs!,
+            pulse.cardsToCome! * 2,
+            percents.format(
+              PokerOdds.ruleOfTwoAndFour(
+                pulse.outs!,
+                cardsToCome: pulse.cardsToCome!,
+              ),
+            ),
+          ),
+          PokerPulseKind.betSizing => t.pokerSizingFeedback(
+            value,
+            equity(t, PokerOdds.potOdds(spot.pot + pulse.answer, pulse.answer)),
+            percent(pulse.equityPercent!),
+          ),
+          PokerPulseKind.bestAction => t.pokerPulseEv(signed(pulse.evChips!)),
+          _ => reward.correct ? value : null,
+        };
+        return detail == null ? result : t.pokerPulseResult(result, detail);
       },
     );
   }
