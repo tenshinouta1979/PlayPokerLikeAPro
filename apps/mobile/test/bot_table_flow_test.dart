@@ -116,6 +116,74 @@ void main() {
     },
   );
 
+  for (final fixture in [
+    (seed: 66, hand: 2, street: BettingStreet.flop, previous: 225, paid: 0),
+    (seed: 1, hand: 1, street: BettingStreet.preflop, previous: 100, paid: 100),
+  ]) {
+    testWidgets(
+      'hero seat and button agree on the current ${fixture.street.name} call',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        late BotTableController controller;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: BotTableScreen(
+              createController: () => controller = BotTableController(
+                seed: fixture.seed,
+                move: (turn) => SynchronousFuture(decideBotTableTurn(turn)),
+                analyze: (turn) =>
+                    SynchronousFuture(analyzeBotTableHero(turn, iterations: 1)),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (fixture.hand == 2) {
+          while (!controller.view.complete) {
+            expect(controller.ready, isTrue);
+            await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+            await tester.pumpAndSettle();
+          }
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+          await tester.pumpAndSettle();
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+        await tester.pumpAndSettle();
+
+        final view = controller.view;
+        expect(controller.ready, isTrue);
+        expect(view.street, fixture.street);
+        expect(
+          view.actions.lastWhere((action) => action.seat == 0).chipsAdded,
+          fixture.previous,
+        );
+        final paid = view.seats.first.hand!.streetContribution;
+        expect(paid, fixture.paid);
+        final betTo = view.actions
+            .lastWhere(
+              (action) =>
+                  action.street == view.street && action.action.amount != null,
+            )
+            .action
+            .amount!;
+        final toCall = betTo - paid;
+        expect(view.legal!.toCall, toCall);
+        expect(find.text('Call $toCall'), findsOneWidget);
+        expect(
+          find.widgetWithText(FilledButton, 'Call $toCall [C]'),
+          findsOneWidget,
+        );
+        expect(find.text('Call ${fixture.previous}'), findsNothing);
+      },
+    );
+  }
+
   testWidgets('Poker opens directly to Hold’em and can switch back', (
     tester,
   ) async {

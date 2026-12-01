@@ -245,6 +245,12 @@ class _BotTableScreenState extends State<BotTableScreen> {
                 listenable: _controller,
                 builder: (context, _) {
                   final view = _controller.view;
+                  final toCall = view.heroTurn ? view.legal!.toCall : null;
+                  final heroActionLabel = switch (toCall) {
+                    null => null,
+                    0 => t.botCheck,
+                    final int amount => t.botCall(chips(t, amount)),
+                  };
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -304,10 +310,15 @@ class _BotTableScreenState extends State<BotTableScreen> {
                       ),
                       if (_showHud)
                         _Hud(view: view, analysis: _controller.heroAnalysis),
-                      Expanded(child: _Stage(view: view)),
+                      Expanded(
+                        child: _Stage(
+                          view: view,
+                          heroActionLabel: heroActionLabel,
+                        ),
+                      ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(10, 3, 10, 9),
-                        child: _actions(t, view),
+                        child: _actions(t, view, heroActionLabel),
                       ),
                     ],
                   );
@@ -328,7 +339,11 @@ class _BotTableScreenState extends State<BotTableScreen> {
     );
   }
 
-  Widget _actions(AppLocalizations t, engine.BotTableView view) {
+  Widget _actions(
+    AppLocalizations t,
+    engine.BotTableView view,
+    String? heroActionLabel,
+  ) {
     if (view.complete) {
       final verdict =
           view.review.reversed
@@ -411,12 +426,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
             Expanded(
               flex: 2,
               child: _button(
-                t.pokerKey(
-                  legal?.canCheck == true || !ready
-                      ? t.botCheck
-                      : t.botCall(chips(t, legal!.toCall)),
-                  'C',
-                ),
+                t.pokerKey(heroActionLabel ?? t.botCheck, 'C'),
                 ready ? _checkCall : null,
                 primary: true,
               ),
@@ -461,7 +471,8 @@ Map<int, int> _paid(engine.BotTableView view) {
 }
 
 class _Stage extends StatelessWidget {
-  const _Stage({required this.view});
+  const _Stage({required this.view, required this.heroActionLabel});
+  final String? heroActionLabel;
   final engine.BotTableView view;
 
   static const seats = [
@@ -639,6 +650,7 @@ class _Stage extends StatelessWidget {
                             index: 0,
                             last: latest[0],
                             won: paid.containsKey(0),
+                            currentAction: heroActionLabel,
                           ),
                         ),
                       ],
@@ -676,11 +688,13 @@ class _Seat extends StatelessWidget {
     required this.index,
     required this.last,
     required this.won,
+    this.currentAction,
   });
   final engine.BotTableView view;
   final int index;
   final engine.TableAction? last;
   final bool won;
+  final String? currentAction;
 
   @override
   Widget build(BuildContext context) {
@@ -692,6 +706,8 @@ class _Seat extends StatelessWidget {
     final name = playerName(t, index);
     final cards = seat.hand?.holeCards ?? const <engine.Card>[];
     final action = last;
+    final actionLabel =
+        currentAction ?? (action == null ? null : playName(t, action));
     const sigils = [
       Icons.diamond,
       Icons.shield,
@@ -704,7 +720,7 @@ class _Seat extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: 3,
       children: [
-        if (action != null)
+        if (actionLabel != null)
           DecoratedBox(
             decoration: BoxDecoration(
               color: AppTheme.tableShadow,
@@ -713,7 +729,7 @@ class _Seat extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               child: Text(
-                playName(t, action),
+                actionLabel,
                 style: Theme.of(context).textTheme.labelSmall,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
