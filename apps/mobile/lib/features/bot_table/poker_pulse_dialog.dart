@@ -62,6 +62,11 @@ class PokerPulseDialog extends StatelessWidget {
       },
       PokerPulseKind.decision => value < 2 ? t.pokerPulseCall : t.botFold,
     };
+    String? choiceCaption(int value) => pulse.kind != PokerPulseKind.decision
+        ? null
+        : value.isEven
+        ? t.pokerEquityEnough
+        : t.pokerEquityLow;
 
     return TablePulseDialog(
       title: t.pokerPulse,
@@ -101,21 +106,15 @@ class PokerPulseDialog extends StatelessWidget {
       },
       choices: [
         for (final value in pulse.choices)
-          (
-            value: choiceLabel(value),
-            caption: pulse.kind != PokerPulseKind.decision
-                ? null
-                : value.isEven
-                ? t.pokerEquityEnough
-                : t.pokerEquityLow,
-          ),
+          (value: choiceLabel(value), caption: choiceCaption(value)),
       ],
       correctIndex: pulse.choices.indexOf(pulse.answer),
       onAnswer: (index, elapsed) {
         final reward = onAnswer(pulse.choices[index], elapsed);
-        return reward.correct
-            ? t.bjCorrect
-            : t.bjIncorrect(choiceLabel(pulse.answer));
+        if (reward.correct) return t.bjCorrect;
+        final value = choiceLabel(pulse.answer);
+        final caption = choiceCaption(pulse.answer);
+        return t.bjIncorrect(caption == null ? value : '$value · $caption');
       },
     );
   }

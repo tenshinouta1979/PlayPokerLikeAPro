@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:poker_engine/poker_engine.dart';
@@ -270,6 +270,52 @@ void main() {
       controller.view.actions[before.actions.length].action.type,
       ActionType.fold,
     );
+  });
+
+  testWidgets('a missed decision pulse names the correct reason', (
+    tester,
+  ) async {
+    final pulse = PokerPulse.generate(
+      PokerPulseKind.decision,
+      hero: const [Card(Suit.spades, Rank.ace), Card(Suit.spades, Rank.king)],
+      board: const [
+        Card(Suit.spades, Rank.queen),
+        Card(Suit.spades, Rank.jack),
+        Card(Suit.spades, Rank.ten),
+      ],
+      pot: 300,
+      toCall: 100,
+      opponents: 1,
+      seed: 42,
+    )!;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: PokerPulseDialog(
+          pulse: pulse,
+          spot: BotTableSession(seed: 66).view,
+          onAnswer: (choice, _) {
+            expect(choice, 1);
+            return (correct: false, fast: false, streak: 0, chips: 0);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final keys = [
+      LogicalKeyboardKey.digit1,
+      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit3,
+      LogicalKeyboardKey.digit4,
+    ];
+    await tester.sendKeyEvent(keys[pulse.choices.indexOf(1)]);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Not quite — the answer was Call · Enough equity.'),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('Poker opens directly to Hold’em and can switch back', (
