@@ -31,8 +31,9 @@ abstract final class PokerDecisionModel {
     List<PokerRaise> raises = const [],
   }) {
     final profile = BotProfile.preset(style);
+    final raiseRange = profile.raisingRange;
     final range = switch (preflop) {
-      ActionType.bet || ActionType.raise => profile.raisingRange,
+      ActionType.bet || ActionType.raise => raiseRange,
       ActionType.call => profile.openingRange,
       _ => null,
     };
@@ -57,7 +58,9 @@ abstract final class PokerDecisionModel {
           ActionType.call => strong || pair ? 2 : 1,
           _ => 1,
         };
-        for (var copy = 0; copy < weight; copy++) {
+        final checkWeight =
+            preflop == ActionType.check && !raiseRange.contains(a, b) ? 2 : 1;
+        for (var copy = 0; copy < weight * checkWeight; copy++) {
           combos.add((a, b, category));
         }
       }

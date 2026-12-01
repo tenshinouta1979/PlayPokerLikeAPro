@@ -30,6 +30,10 @@ void main() {
         isNot(model(BotStyle.tag, ActionType.call, ActionType.bet).equity));
     expect(tag.equity,
         isNot(model(BotStyle.tag, ActionType.raise, ActionType.check).equity));
+    expect(
+        model(BotStyle.nit, ActionType.check, ActionType.check).equity,
+        isNot(
+            model(BotStyle.maniac, ActionType.check, ActionType.check).equity));
     expect(tag.equity, greaterThanOrEqualTo(tag.wins));
     final royal = PokerDecisionModel.estimate(
       hero: hero,
