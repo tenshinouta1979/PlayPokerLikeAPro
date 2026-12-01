@@ -261,8 +261,9 @@ final class PokerPulseSession {
     }
     final candidates = [
       ..._remaining,
-      ...PokerPulseKind.values.where((kind) =>
-          kind != PokerPulseKind.decision && !_remaining.contains(kind)),
+      if (view.street == BettingStreet.turn)
+        ...PokerPulseKind.values.where((kind) =>
+            kind != PokerPulseKind.decision && !_remaining.contains(kind)),
     ];
     for (final kind in candidates) {
       final pulse =
