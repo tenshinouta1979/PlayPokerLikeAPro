@@ -5,12 +5,12 @@ anonymous accounts, progress sync, community Daily puzzles, and the leaderboard.
 Without configuration, the lessons, bot table, and locally generated Daily
 puzzle remain available.
 
-An offline poker training engine with an English-first app for Android, iOS, and web. Chapters 1 and 2 and the AI practice table are playable.
+An English-first Blackjack and Hold’em trainer for Android, iOS, and web. Both games open directly onto playable tables.
 
 | Location | Responsibility |
 | --- | --- |
 | `packages/poker_engine` | Pure Dart cards, counting quizzes, Hold'em hand ranking, odds and equity, ranges, bots, betting, and coaching. No Flutter or platform dependencies. |
-| `apps/mobile` | Flutter host, design tokens, localized Train/Practice/Stats/Profile tabs, and replaceable feature screens. |
+| `apps/mobile` | Flutter host, localized game screens, shared table art, and local progress. |
 
 ## Run
 
@@ -40,8 +40,7 @@ flutter pub get
 flutter run -d chrome
 ```
 
-No Supabase setup is needed to play Blackjack or to open the lessons, AI table,
-and local Daily puzzle from the **Poker** menu. Progress in the browser is specific to the browser profile and site
+No Supabase setup is needed to play Blackjack or Hold’em. Use **Poker** or **Blackjack** in the top bar to switch games. Progress in the browser is specific to the browser profile and site
 origin; changing the hostname or port uses separate storage.
 
 ### Build and deploy the web app
@@ -85,7 +84,7 @@ to visitors.
 - **Odds & Sharp Play** uses a separate four-deck shoe, bankroll, streak, and the same 75% cut and discard tray. Every 2–4 hands with a player decision, an Odds Pulse interrupts that hand’s first decision. Naturals that skip player actions do not advance the cadence. Play resumes at the same decision after answering.
 - Odds pulses ask about busting on a hit or drawing a ten-value card. Options are rounded to the nearest whole percent and at least five percentage points apart. Exact odds use only exposed cards and the public result of the dealer peek: on an ace upcard the unknown hole cannot be a ten, and on a ten upcard it cannot be an ace. The actual hole and shuffled draw order are never used.
 - The one-line coach grades each action against four-deck S17 basic strategy (double after split, no surrender) and the six hard-total deviations below. Apply an index only when its action is legal and it replaces the basic-strategy hit; for example, split eights still take priority when splitting is available. Use the shoe’s unrounded Hi-Lo true count. Each correct deviation adds $2 in virtual chips at settlement, separate from the hand result; correct mid-hand pulse bonuses also post at settlement.
-- **Poker** opens the existing drills, AI table, Daily, and leaderboard.
+- **Poker** opens the live Hold’em table.
 
 | Hard total | Dealer upcard | Do this at or above TC |
 |---|---|---|
@@ -123,37 +122,9 @@ to visitors.
 - **Daily** provides a four-deck shoe and pulse generator seeded by the UTC date. Play four hands with a count pulse after each. Starting reserves the day's one scored attempt; leaving it incomplete does not earn a score or extend the streak. Later attempts use the same seed for practice, without changing the Daily ranking. The score adds ending whole-dollar chips, running- and true-count accuracy and ramp percentages, and 15 points per best count-streak step.
 - The seven-day strip marks completed scored attempts. Today's streak remains active if you completed yesterday and have not yet played today. Poker progress and rankings remain separate.
 
-## Chapter 1: Card counting
+## Poker: Live Hold’em
 
-- Train starts with the 10-card stage. Both players start with two cards. On your turn, draw one and pick one of your three cards to discard. The opponent then draws and discards a randomly chosen card face up, keeping two cards hidden. Play until the draw pile runs out; only the latest discard is visible during play.
-- A surprise quiz freezes play once, when 40–75% of the deck is drawn. You have 15, 12, or 9 seconds on the 10-, 26-, or 52-card stage respectively. It asks about the unseen count of a rank or suit, or what the opponent is most likely to hold. If the likelihood generator cannot make four choices with one correct answer, the drill uses a count question. The review after a miss shows when matching cards first became visible.
-- Each completed player turn gives 10 points and a correct quiz answer adds 100. A correct answer clears the stage and earns two stars, or three for answering within six seconds. A wrong answer or timeout earns one star and costs one heart. You start with five hearts and recover one every 30 minutes; you can finish an active stage at zero hearts, but can't start another until a heart refills.
-- The next counting stage unlocks after a clear. The app saves best stars, heart recovery and consecutive days with a finished drill (UTC) locally.
-
-## Chapter 2: Outs and equity
-
-- Clear all three counting stages to unlock Chapter 2. Its four lessons cover counting outs, the Rule of 2 and 4, combo draws, and dirty outs/known-opponent equity. Practice shows the street and unseen-card count; Exam hides the hint. Both modes have ten questions and save the best grade.
-- Probability guesses earn S/A/B within 3/6/10 percentage points, respectively, otherwise C. Out counts earn S for an exact answer, A for being one away, otherwise C. Each C answer costs one heart; an active lesson can finish at zero. The ten grades are averaged (S/A/B/C = 3/2/1/0), with stage thresholds of 2.7/2/1 for S/A/B. A stage grade of B or better unlocks the next lesson.
-- A flop draw has 47 unseen cards and a turn draw has 46 before any opponent hole cards are known. Two-card hit questions ask about hitting any of today's outs, not backdoor draws or showdown wins. Known-opponent equity enumerates every remaining board and counts a tie as half a win. The catalog accepts curated puzzles and generates more from hand templates with seeded shuffling and suit variations.
-
-## Chapter 3: Hi-Lo counting
-
-Clear Chapter 2 to unlock the one-deck drill, then clear each drill to unlock the next shoe size, up to four decks. Start at zero and keep one running count for the whole drill: add one for ranks 2–6, leave the count unchanged for 7–9, and subtract one for 10–Ace.
-
-Cards appear one at a time, every 650 ms. A drill has four checkpoints, each after another six cards per deck. The first and third ask for the running count; the second and fourth ask for the true count. Divide the running count by the exact decks remaining (cards left ÷ 52), then round to the nearest integer, with halves away from zero.
-
-Each answer has 15 seconds. A wrong or late answer costs one heart, and the run ends if no hearts remain. Four correct answers earn three stars; three earn two and clear the stage; fewer earn one. Best stars are saved locally and sync when Supabase is configured and the Chapter 3 migration is applied.
-
-## Chapter 3: Hand ranges
-
-Hand ranges unlock after Chapter 2, independently of Hi-Lo. Read the position, player style, and action in each six- or nine-player scenario, then tap or drag across the 13×13 matrix to paint hands. Start on a painted cell to erase. Pairs are on the diagonal, suited hands are above it, and offsuit hands are below it. There is no timer.
-
-The review shows matching cells in filled green, missed cells in outlined green, and extra cells in red. The score is matching combinations divided by all combinations in either range, so adding unrelated hands lowers the score. Pairs have six combos, suited hands four, and offsuit hands twelve before removing known board cards. These are authored model ranges, not solver charts or claims about how every player acts.
-
-Earn three stars at 80% overlap or two at 50%. A lower score earns one star and costs a heart. Two stars unlock the next range scenario. Best stars are saved locally and can sync after applying the range-progress migration.
-
-## Practice: AI Table
-
-- Play offline six-max No-Limit Hold’em with 50/100 blinds and 10,000 chips per seat. Nit, TAG, LAG, Station, and Maniac use their existing profiles and estimate equity with seeded Monte Carlo without seeing opponents’ hole cards. The dealer button rotates between hands; busted seats sit out until rebought. Stacks and hand history last for the current table session.
-- The optional HUD shows estimated showdown equity against random live opponents, call pot odds (call ÷ [pot + call]), and next-card hand improvements on the flop and turn. Board-only improvements are not counted, and outs are not guaranteed winners. The result sheet awards main and side pots, shows any uncalled refunds, and reviews each decision with a simplified EV model. It flags folds when checking was free or when estimated equity exceeded the pot odds by at least five percentage points.
-- Bot decisions and hero analysis use Flutter's `compute` on native platforms. On web, the app yields to the browser before each simulation and uses fewer Monte Carlo samples; equity estimates may vary more.
+- **Poker** starts an offline six-max No-Limit Hold’em hand. Stacks start at 10,000 chips with 50/100 blinds. The five bot personas play without seeing opponents’ hole cards. The button rotates, and busted seats sit out unless rebought.
+- Use **F** to fold, **C** to check/call, and **R** to open bet sizing. **1**–**4** play 33% pot, 75% pot, pot, or all-in, bounded by the legal target. After the hand, **Enter** deals again. Touch buttons do the same.
+- The table shows the board, latest seat actions, showdown cards, and payouts, including shares from side pots. The coach gives one short verdict. Turn on the optional equity/pot-odds/outs HUD in Table settings. Sound and haptics settings are shared with Blackjack.
+- Previous lessons, drills, the Poker Daily puzzle and rankings remain available through the secondary **Training** link.

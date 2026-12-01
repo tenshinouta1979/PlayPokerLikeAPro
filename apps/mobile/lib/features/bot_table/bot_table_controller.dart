@@ -14,6 +14,7 @@ final class BotTableController extends ChangeNotifier {
     int? seed,
     this.move = _botMove,
     this.analyze = _heroAnalysis,
+    this.botDelay = Duration.zero,
   }) : session = BotTableSession(seed: seed) {
     advance();
   }
@@ -21,6 +22,7 @@ final class BotTableController extends ChangeNotifier {
   final BotTableSession session;
   final Future<BotTableMove> Function(BotTableTurn) move;
   final Future<HeroAnalysis> Function(BotTableTurn) analyze;
+  final Duration botDelay;
   BotTableTurn? _heroTurn;
   HeroAnalysis? heroAnalysis;
   bool _disposed = false;
@@ -48,6 +50,7 @@ final class BotTableController extends ChangeNotifier {
           return;
         }
         final decision = await move(turn);
+        if (botDelay != Duration.zero) await Future<void>.delayed(botDelay);
         if (_disposed) return;
         session.applyBotMove(decision);
         notifyListeners();

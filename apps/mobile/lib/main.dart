@@ -14,6 +14,7 @@ import 'data/training_cloud.dart';
 import 'features/blackjack/blackjack_feedback.dart';
 import 'features/blackjack/blackjack_run_screen.dart';
 import 'features/blackjack/blackjack_screen.dart';
+import 'features/bot_table/bot_table_screen.dart';
 import 'features/counting/counting_controller.dart';
 import 'features/counting/counting_progress.dart';
 import 'features/equity/equity_controller.dart';
@@ -119,15 +120,20 @@ class PokerMindApp extends StatelessWidget {
                 stats: blackjackStats,
                 now: clock,
               ),
-        pokerBuilder: (_) => TrainingShell(
-          repository: progressRepository,
-          clock: clock,
-          sessionFactory: sessionFactory,
-          equityPuzzleFactory: equityPuzzleFactory,
-          effect: countingEffect,
-          daily: daily,
-          accounts: accounts,
-          leaderboard: leaderboard,
+        pokerBuilder: (feel) => BotTableScreen(
+          feedback: blackjackFeedback,
+          initialFeel: feel,
+          saveFeel: saveBlackjackFeel,
+          trainingBuilder: (_) => TrainingShell(
+            repository: progressRepository,
+            clock: clock,
+            sessionFactory: sessionFactory,
+            equityPuzzleFactory: equityPuzzleFactory,
+            effect: countingEffect,
+            daily: daily,
+            accounts: accounts,
+            leaderboard: leaderboard,
+          ),
         ),
       ),
     );

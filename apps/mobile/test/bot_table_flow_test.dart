@@ -1,57 +1,54 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:poker_engine/poker_engine.dart';
 import 'package:poker_mind_pro/features/bot_table/bot_table_controller.dart';
 import 'package:poker_mind_pro/features/bot_table/bot_table_screen.dart';
 import 'package:poker_mind_pro/l10n/generated/app_localizations.dart';
+import 'package:poker_mind_pro/main.dart';
 import 'package:poker_mind_pro/theme/app_theme.dart';
 
 void main() {
-  testWidgets('review explains why folding rather than checking was a mistake', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(390, 844));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    late BotTableController controller;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.dark,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: BotTableScreen(
-          createController: () => controller = BotTableController(
-            seed: 15,
-            move: (turn) => SynchronousFuture(decideBotTableTurn(turn)),
-            analyze: (turn) => SynchronousFuture(analyzeBotTableHero(turn)),
+  testWidgets(
+    'review explains why folding rather than checking was a mistake',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      late BotTableController controller;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: BotTableScreen(
+            createController: () => controller = BotTableController(
+              seed: 15,
+              move: (turn) => SynchronousFuture(decideBotTableTurn(turn)),
+              analyze: (turn) => SynchronousFuture(analyzeBotTableHero(turn)),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final call = controller.view.legal!.toCall;
-    await tester.tap(find.widgetWithText(FilledButton, 'Call $call'));
-    await tester.pumpAndSettle();
-    expect(controller.view.street, BettingStreet.flop);
-    expect(find.widgetWithText(FilledButton, 'Check'), findsOneWidget);
+      );
+      await tester.pumpAndSettle();
+      final call = controller.view.legal!.toCall;
+      await tester.tap(find.widgetWithText(FilledButton, 'Call $call [C]'));
+      await tester.pumpAndSettle();
+      expect(controller.view.street, BettingStreet.flop);
+      expect(find.widgetWithText(FilledButton, 'Check [C]'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Fold'));
-    await tester.pumpAndSettle();
-    expect(find.text('Flop · Fold'), findsOneWidget);
-    expect(
-      find.text(
-        'Checking was free. You could have stayed in without committing chips.',
-      ),
-      findsOneWidget,
-    );
-    expect(
-      controller.session.history.single.review.last.feedback.code,
-      CoachCode.foldWhenCheckAvailable,
-    );
-  });
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.pumpAndSettle();
+      expect(find.text('Coach: Checking was free.'), findsOneWidget);
+      expect(
+        controller.session.history.single.review.last.feedback.code,
+        CoachCode.foldWhenCheckAvailable,
+      );
+    },
+  );
 
   testWidgets(
-    'hero sees pot odds, can size a raise and review a finished hand',
+    'HUD starts off, preset commits a keyboard raise, and Enter deals again',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -75,49 +72,132 @@ void main() {
       final view = controller.view;
       expect(view.heroTurn, isTrue);
       expect(find.text('You · Button'), findsOneWidget);
-      expect(find.text('Pot odds'), findsOneWidget);
-      expect(
-        find.text('${(view.potOdds! * 100).toStringAsFixed(1)}%'),
-        findsWidgets,
-      );
-      await tester.tap(find.text('HUD on'));
-      await tester.pump();
-      expect(find.text('Pot odds'), findsNothing);
-      await tester.tap(find.text('HUD off'));
-      await tester.pump();
-      expect(find.text('Pot odds'), findsOneWidget);
-
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Raise'));
-      await tester.pump();
-      expect(find.byType(Slider), findsOneWidget);
-      await tester.tap(find.text('75% pot'));
-      await tester.pump();
-      expect(
-        tester.widget<Slider>(find.byType(Slider)).value,
-        view.targetForPotFraction(.75),
-      );
-      await tester.tap(find.text('All-in'));
-      await tester.pump();
-      expect(
-        tester.widget<Slider>(find.byType(Slider)).value,
-        view.legal!.maxTo,
-      );
-      await tester.tap(find.text('Cancel sizing'));
-      await tester.pump();
-      expect(find.byType(Slider), findsNothing);
-
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Fold'));
+      expect(find.textContaining('Pot odds'), findsNothing);
+      await tester.tap(find.byTooltip('Table settings'));
       await tester.pumpAndSettle();
-      expect(find.text('Hand result & coach'), findsOneWidget);
-      expect(find.text('Decision review'), findsOneWidget);
-      expect(find.text('Preflop · Fold'), findsOneWidget);
-      expect(
-        controller.session.history.single.review.single.play.action.type,
-        ActionType.fold,
+      await tester.tap(
+        find.ancestor(
+          of: find.text('Coach HUD'),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is CheckedPopupMenuItem,
+          ),
+        ),
       );
-      await tester.tap(find.text('Next hand'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Pot odds ${(view.potOdds! * 100).toStringAsFixed(1)}%'),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+      await tester.pump();
+      expect(find.textContaining('75% pot [2]'), findsOneWidget);
+      expect(find.textContaining('All-in [4]'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+      await tester.pumpAndSettle();
+      for (var turn = 0; !controller.view.complete && turn < 12; turn++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+        await tester.pumpAndSettle();
+      }
+      expect(controller.view.complete, isTrue);
+      expect(
+        controller.session.history.single.review.first.play.action,
+        isA<PlayerAction>()
+            .having((action) => action.type, 'type', ActionType.raise)
+            .having(
+              (action) => action.amount,
+              'amount',
+              view.targetForPotFraction(.75),
+            ),
+      );
+      expect(find.textContaining('Coach:'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.text('Hand 2'), findsOneWidget);
     },
   );
+
+  for (final fixture in [
+    (seed: 66, hand: 2, street: BettingStreet.flop, previous: 225, paid: 0),
+    (seed: 1, hand: 1, street: BettingStreet.preflop, previous: 100, paid: 100),
+  ]) {
+    testWidgets(
+      'hero seat and button agree on the current ${fixture.street.name} call',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        late BotTableController controller;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: BotTableScreen(
+              createController: () => controller = BotTableController(
+                seed: fixture.seed,
+                move: (turn) => SynchronousFuture(decideBotTableTurn(turn)),
+                analyze: (turn) =>
+                    SynchronousFuture(analyzeBotTableHero(turn, iterations: 1)),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (fixture.hand == 2) {
+          while (!controller.view.complete) {
+            expect(controller.ready, isTrue);
+            await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+            await tester.pumpAndSettle();
+          }
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+          await tester.pumpAndSettle();
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+        await tester.pumpAndSettle();
+
+        final view = controller.view;
+        expect(controller.ready, isTrue);
+        expect(view.street, fixture.street);
+        expect(
+          view.actions.lastWhere((action) => action.seat == 0).chipsAdded,
+          fixture.previous,
+        );
+        final paid = view.seats.first.hand!.streetContribution;
+        expect(paid, fixture.paid);
+        final betTo = view.actions
+            .lastWhere(
+              (action) =>
+                  action.street == view.street && action.action.amount != null,
+            )
+            .action
+            .amount!;
+        final toCall = betTo - paid;
+        expect(view.legal!.toCall, toCall);
+        expect(find.text('Call $toCall'), findsOneWidget);
+        expect(
+          find.widgetWithText(FilledButton, 'Call $toCall [C]'),
+          findsOneWidget,
+        );
+        expect(find.text('Call ${fixture.previous}'), findsNothing);
+      },
+    );
+  }
+
+  testWidgets('Poker opens directly to Hold’em and can switch back', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const PokerMindApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Poker'));
+    await tester.pumpAndSettle();
+    expect(find.text('Poker · Hold’em'), findsOneWidget);
+    expect(find.text('Hand 1'), findsOneWidget);
+    expect(find.text('Training roadmap'), findsNothing);
+    await tester.tap(find.text('Blackjack'));
+    await tester.pumpAndSettle();
+    expect(find.text('1-Deck Rookie Table'), findsOneWidget);
+  });
 }

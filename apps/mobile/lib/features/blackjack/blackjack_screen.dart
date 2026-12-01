@@ -67,7 +67,7 @@ class BlackjackScreen extends StatefulWidget {
   final bool scoredDaily;
   final DateTime Function()? now;
   final int Function()? bestRun;
-  final WidgetBuilder pokerBuilder;
+  final Widget Function(BlackjackFeel) pokerBuilder;
 
   @override
   State<BlackjackScreen> createState() => _BlackjackScreenState();
@@ -864,10 +864,16 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                       ? null
                       : () async {
                           if (!await _leavePractice() || !mounted) return;
-                          await Navigator.of(this.context).push<void>(
-                            MaterialPageRoute(builder: widget.pokerBuilder),
-                          );
-                          if (mounted) _focus.requestFocus();
+                          final feel = await Navigator.of(this.context)
+                              .push<BlackjackFeel>(
+                                MaterialPageRoute(
+                                  builder: (_) => widget.pokerBuilder(_feel),
+                                ),
+                              );
+                          if (mounted) {
+                            if (feel != null) setState(() => _feel = feel);
+                            _focus.requestFocus();
+                          }
                         },
                   child: Text(text.bjPoker),
                 ),
