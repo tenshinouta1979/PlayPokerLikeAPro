@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -121,42 +122,49 @@ class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
         child: Focus(
           autofocus: true,
           child: AlertDialog(
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 24,
+            ),
+            contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            backgroundColor: AppTheme.tableShadow,
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: const BorderSide(color: AppTheme.cardBrass, width: 2),
+            ),
             title: Text(odds ? text.bjOddsPulse : text.bjPulse),
             content: SingleChildScrollView(
               child: SizedBox(
-                width: 320,
+                width: 360,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(question),
                     const SizedBox(height: 12),
-                    for (var i = 0; i < quiz.choices.length; i++) ...[
-                      FilledButton.tonal(
-                        onPressed: reward == null ? () => _choose(i) : null,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                          disabledBackgroundColor: reward == null
-                              ? null
-                              : quiz.choices[i] == quiz.answer
-                              ? AppTheme.positive
-                              : quiz.choices[i] == _selected
-                              ? AppTheme.negative
-                              : null,
-                          disabledForegroundColor:
-                              reward != null &&
-                                  (quiz.choices[i] == quiz.answer ||
-                                      quiz.choices[i] == _selected)
-                              ? Colors.black
-                              : null,
-                        ),
-                        child: Text(
-                          text.bjChoice(i + 1, choiceLabel(quiz.choices[i])),
-                        ),
-                      ),
-                      if (i < quiz.choices.length - 1)
-                        const SizedBox(height: 6),
-                    ],
+                    Row(
+                      spacing: 6,
+                      children: [
+                        for (final (i, choice) in quiz.choices.indexed)
+                          Expanded(
+                            child: _AnswerCard(
+                              label: text.bjChoice(i + 1, choiceLabel(choice)),
+                              onPressed: reward == null
+                                  ? () => _choose(i)
+                                  : null,
+                              result: reward == null
+                                  ? null
+                                  : choice == quiz.answer
+                                  ? AppTheme.positive
+                                  : choice == _selected
+                                  ? AppTheme.negative
+                                  : null,
+                              chosen: choice == _selected,
+                            ),
+                          ),
+                      ],
+                    ),
                     if (feedback != null) ...[
                       const SizedBox(height: 8),
                       Semantics(liveRegion: true, child: Text(feedback)),
@@ -167,6 +175,101 @@ class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
                     ],
                   ],
                 ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AnswerCard extends StatefulWidget {
+  const _AnswerCard({
+    required this.label,
+    required this.onPressed,
+    required this.result,
+    required this.chosen,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final Color? result;
+  final bool chosen;
+
+  @override
+  State<_AnswerCard> createState() => _AnswerCardState();
+}
+
+class _AnswerCardState extends State<_AnswerCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final result = widget.result;
+    final raised =
+        widget.onPressed != null && _hovered ||
+        widget.chosen && result == AppTheme.positive;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: TweenAnimationBuilder<double>(
+        key: ValueKey(result),
+        tween: Tween(
+          begin: result == AppTheme.negative && !reduced ? 0 : 1,
+          end: 1,
+        ),
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 270),
+        builder: (_, t, child) => Transform.translate(
+          offset: Offset(math.sin(t * math.pi * 6) * (1 - t) * 5, 0),
+          child: child,
+        ),
+        child: AnimatedSlide(
+          offset: raised && !reduced ? const Offset(0, -.055) : Offset.zero,
+          duration: reduced ? Duration.zero : const Duration(milliseconds: 130),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(9),
+              boxShadow: [
+                if (result != null)
+                  BoxShadow(
+                    color: result.withValues(alpha: .55),
+                    blurRadius: 9,
+                  ),
+              ],
+            ),
+            child: FilledButton.tonal(
+              onPressed: widget.onPressed,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.cardPaper,
+                foregroundColor: AppTheme.cardInk,
+                disabledBackgroundColor: result ?? AppTheme.tableFelt,
+                disabledForegroundColor: result == null
+                    ? AppTheme.cardIvory
+                    : AppTheme.cardInk,
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                minimumSize: const Size(0, 94),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                side: BorderSide(color: result ?? AppTheme.cardBrass, width: 2),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const ExcludeSemantics(
+                    child: Text('✦', style: TextStyle(fontSize: 20)),
+                  ),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      widget.label,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

@@ -133,6 +133,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(game.bankroll, before + 200);
       final wager = highRollerRamp(highRollerWagerCount(game)) * highRollerUnit;
+      await tester.ensureVisible(find.text('\$${wager ~/ 100}'));
       await tester.tap(find.text('\$${wager ~/ 100}'));
       await tester.pumpAndSettle();
       expect(find.textContaining('2× count reward'), findsOneWidget);

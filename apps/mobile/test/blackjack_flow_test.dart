@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:poker_engine/poker_engine.dart';
 import 'package:poker_mind_pro/features/blackjack/blackjack_screen.dart';
-import 'package:poker_mind_pro/features/shared/playing_card.dart';
+import 'package:poker_mind_pro/features/blackjack/blackjack_table_art.dart';
 import 'package:poker_mind_pro/main.dart';
 import 'package:poker_mind_pro/l10n/generated/app_localizations.dart';
 import 'package:poker_mind_pro/theme/app_theme.dart';
@@ -153,6 +153,9 @@ void main() {
         matching: find.byType(FilledButton),
       );
       expect(options, findsNWidgets(4));
+      final centers = List.generate(4, (i) => tester.getCenter(options.at(i)));
+      expect(centers.map((center) => center.dy).toSet(), hasLength(1));
+      expect(centers.last.dx, greaterThan(centers.first.dx));
       final dealt = game.shoe.dealtCards;
       final bankroll = game.bankroll;
       final net = game.net;
@@ -283,8 +286,8 @@ void main() {
     expect(session.bankroll, 97500);
     expect(
       tester
-          .widgetList<PlayingCard>(find.byType(PlayingCard))
-          .where((card) => card.card == null),
+          .widgetList<BlackjackCard>(find.byType(BlackjackCard))
+          .where((card) => card.width == 54 && card.card == null),
       hasLength(1),
     );
     expect(find.text('You · 10'), findsOneWidget);
