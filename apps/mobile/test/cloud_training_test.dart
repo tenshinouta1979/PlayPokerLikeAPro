@@ -8,6 +8,8 @@ import 'package:poker_mind_pro/features/counting/counting_progress.dart';
 import 'package:poker_mind_pro/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'poker_navigation.dart';
+
 class _Preferences extends Fake implements SharedPreferencesAsync {
   final _data = <String, Object>{};
 
@@ -202,7 +204,7 @@ void main() {
       final cloud = _Cloud();
       final repository = DailyRepository(_Preferences(), cloud: cloud);
       await tester.pumpWidget(PokerMindApp(daily: repository));
-      await tester.pumpAndSettle();
+      await openPoker(tester);
       expect(
         find.text('Community correct rate: 42%').hitTestable(),
         findsOneWidget,
@@ -226,7 +228,7 @@ void main() {
   ) async {
     final cloud = _Cloud();
     await tester.pumpWidget(PokerMindApp(accounts: cloud, leaderboard: cloud));
-    await tester.pumpAndSettle();
+    await openPoker(tester);
     await tester.tap(find.widgetWithText(NavigationDestination, 'Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Anonymous account'), findsOneWidget);

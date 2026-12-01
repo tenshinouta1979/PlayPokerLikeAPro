@@ -13,3 +13,4 @@ export 'src/range_training.dart';
 export 'src/holdem.dart';
 export 'src/bot_table.dart';
 export 'src/bots.dart';
+export 'src/blackjack.dart';

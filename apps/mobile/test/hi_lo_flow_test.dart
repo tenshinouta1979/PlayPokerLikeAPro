@@ -5,6 +5,8 @@ import 'package:poker_mind_pro/features/counting/counting_progress.dart';
 import 'package:poker_mind_pro/features/shared/playing_card.dart';
 import 'package:poker_mind_pro/main.dart';
 
+import 'poker_navigation.dart';
+
 void main() {
   testWidgets('Hi-Lo is locked until every equity lesson clears', (
     tester,
@@ -14,7 +16,7 @@ void main() {
     await tester.pumpWidget(
       PokerMindApp(progressRepository: _progress(PuzzleGrade.c)),
     );
-    await tester.pumpAndSettle();
+    await openPoker(tester);
     final locked = find.text('Clear all Chapter 2 stages to unlock.');
     await tester.ensureVisible(locked);
     expect(locked, findsOneWidget);
@@ -31,7 +33,7 @@ void main() {
     await tester.pumpWidget(
       PokerMindApp(progressRepository: repository, clock: () => now),
     );
-    await tester.pumpAndSettle();
+    await openPoker(tester);
     final oneDeck = find.widgetWithText(ListTile, '1 deck');
     final twoDecks = find.widgetWithText(ListTile, '2 decks');
     await tester.ensureVisible(oneDeck);

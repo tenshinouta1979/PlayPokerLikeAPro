@@ -40,8 +40,8 @@ flutter pub get
 flutter run -d chrome
 ```
 
-No Supabase setup is needed to try lessons, the AI table, or the local Daily
-puzzle. Progress in the browser is specific to the browser profile and site
+No Supabase setup is needed to play Blackjack or to open the lessons, AI table,
+and local Daily puzzle from the **Poker** menu. Progress in the browser is specific to the browser profile and site
 origin; changing the hostname or port uses separate storage.
 
 ### Build and deploy the web app
@@ -72,6 +72,14 @@ to visitors.
 - Draw-hit odds and showdown equity are different. Outs measure next-card category improvement; unknown opponents use board-texture warnings, while known opponents use actual current-street comparisons. Neither guarantees that an out stays ahead on a later street. Equity includes each tie's fractional pot share; exact equity enumerates known-opponent board runouts, while Monte Carlo samples unknown opponents and remaining board cards without replacement. Run large equity jobs in a Dart isolate, e.g. with `Isolate.run`. Do not give the bot a privileged full-deck view.
 - The bots implement heuristics, not a solver. The EV coach returns codes and numeric data; the UI can translate the codes. Its static showdown model does not estimate opponents' future actions or fold equity.
 - Add translations next to `apps/mobile/lib/l10n/app_en.arb`. Flutter discovers supported locales during generation; add the corresponding localizations to the iOS Runner project so iOS advertises them. Keep screen copy in ARB files and app colors in `lib/theme/app_theme.dart`.
+
+## Blackjack: 1-Deck Rookie Table
+
+- The app opens at the table. Choose a virtual chip bet and **Deal** (Enter), then **Hit** (H), **Stand** (S), **Double** (D), or **Split** (P). The local $1,000 practice bankroll has no hearts, account requirement, or ranking and resets on reload. Start a new bankroll if you cannot afford the $10 minimum.
+- The dealer stands on all 17s, including soft 17. A two-card blackjack pays 3:2, regular wins pay 1:1, and equal totals push unless only one side has a natural. No insurance or surrender.
+- Split matching ranks once, with an equal additional wager. Split aces receive one card each; 21 after any split pays 1:1. Double on any two-card hand (including non-ace splits) with sufficient chips; take one card, then stand. All wagers and payouts use integer cents.
+- At 75% penetration, finish the active hand, then reshuffle before the next deal. If a draw cannot be completed because the shoe is empty, return all wagers. Hi-Lo, aces and ten-value counts include exposed cards only; the dealer hole card counts once revealed. Remaining decks use the physical shoe size divided by 52, and true count divides the running count by that number.
+- The other tables are marked coming soon; no quiz pulses are in this release. **Poker** opens the existing drills, AI table, Daily, and leaderboard.
 
 ## Chapter 1: Card counting
 

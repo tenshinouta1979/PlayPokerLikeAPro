@@ -8,6 +8,8 @@ import 'package:poker_mind_pro/features/ranges/range_grid.dart';
 import 'package:poker_mind_pro/main.dart';
 import 'package:poker_mind_pro/theme/app_theme.dart';
 
+import 'poker_navigation.dart';
+
 Finder _cell(String label) => find.byKey(ValueKey(label));
 
 MemoryCountingProgressRepository _repository({required bool unlocked}) =>
@@ -28,7 +30,7 @@ void main() {
     await tester.pumpWidget(
       PokerMindApp(progressRepository: _repository(unlocked: false)),
     );
-    await tester.pumpAndSettle();
+    await openPoker(tester);
     expect(
       find.text('Clear Chapter 2 to start the hand-range drills.'),
       findsOneWidget,
@@ -43,7 +45,7 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final repository = _repository(unlocked: true);
       await tester.pumpWidget(PokerMindApp(progressRepository: repository));
-      await tester.pumpAndSettle();
+      await openPoker(tester);
       final first = find.widgetWithText(ListTile, 'Early-position open');
       final next = find.widgetWithText(ListTile, 'Button open');
       expect(tester.widget<ListTile>(next).onTap, isNull);

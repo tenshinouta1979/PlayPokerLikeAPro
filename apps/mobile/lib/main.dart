@@ -7,6 +7,7 @@ import 'data/daily_repository.dart';
 import 'data/supabase_training.dart';
 import 'data/synced_progress.dart';
 import 'data/training_cloud.dart';
+import 'features/blackjack/blackjack_screen.dart';
 import 'features/counting/counting_controller.dart';
 import 'features/counting/counting_progress.dart';
 import 'features/equity/equity_controller.dart';
@@ -43,6 +44,7 @@ class PokerMindApp extends StatelessWidget {
     this.accounts,
     this.leaderboard,
     this.countingEffect = countingHaptics,
+    this.blackjackSession,
   });
 
   final CountingProgressRepository? progressRepository;
@@ -53,6 +55,7 @@ class PokerMindApp extends StatelessWidget {
   final DailyRepository? daily;
   final AccountService? accounts;
   final LeaderboardService? leaderboard;
+  final BlackjackSession? blackjackSession;
 
   @override
   Widget build(BuildContext context) {
@@ -62,15 +65,18 @@ class PokerMindApp extends StatelessWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       theme: AppTheme.dark,
       builder: kIsWeb ? (context, child) => WebViewport(child: child!) : null,
-      home: TrainingShell(
-        repository: progressRepository,
-        clock: clock,
-        sessionFactory: sessionFactory,
-        equityPuzzleFactory: equityPuzzleFactory,
-        effect: countingEffect,
-        daily: daily,
-        accounts: accounts,
-        leaderboard: leaderboard,
+      home: BlackjackScreen(
+        session: blackjackSession,
+        pokerBuilder: (_) => TrainingShell(
+          repository: progressRepository,
+          clock: clock,
+          sessionFactory: sessionFactory,
+          equityPuzzleFactory: equityPuzzleFactory,
+          effect: countingEffect,
+          daily: daily,
+          accounts: accounts,
+          leaderboard: leaderboard,
+        ),
       ),
     );
   }

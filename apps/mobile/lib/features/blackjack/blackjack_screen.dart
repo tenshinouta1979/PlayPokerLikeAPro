@@ -1,0 +1,433 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart' hide Card;
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'package:poker_engine/poker_engine.dart';
+
+import '../../l10n/generated/app_localizations.dart';
+import '../../theme/app_theme.dart';
+import '../shared/playing_card.dart';
+
+class BlackjackScreen extends StatefulWidget {
+  const BlackjackScreen({super.key, this.session, required this.pokerBuilder});
+
+  final BlackjackSession? session;
+  final WidgetBuilder pokerBuilder;
+
+  @override
+  State<BlackjackScreen> createState() => _BlackjackScreenState();
+}
+
+class _BlackjackScreenState extends State<BlackjackScreen> {
+  static const _chips = [1000, 2500, 5000, 10000];
+  late var _game = widget.session ?? BlackjackSession();
+  var _bet = _chips.first;
+  int? _dealBeat;
+  bool _shuffling = false;
+  Timer? _timer;
+  final _focus = FocusNode();
+
+  bool get _moving =>
+      _shuffling || _dealBeat != null || _game.phase == BlackjackPhase.dealer;
+  bool get _canDeal => !_moving && _game.canBet && _bet <= _game.bankroll;
+  bool get _reduceMotion => MediaQuery.disableAnimationsOf(context);
+
+  void _deal() {
+    if (!_canDeal) return;
+    _focus.requestFocus();
+    if (_game.willShuffle && !_reduceMotion) {
+      setState(() => _shuffling = true);
+      _timer = Timer(const Duration(milliseconds: 650), _startHand);
+    } else {
+      _startHand();
+    }
+  }
+
+  void _startHand() {
+    setState(() {
+      _shuffling = false;
+      _game.startHand(_bet);
+      _dealBeat = _reduceMotion ? null : 1;
+    });
+    if (_dealBeat == null) {
+      _runDealer();
+    } else {
+      _timer = Timer.periodic(const Duration(milliseconds: 85), (timer) {
+        if (_dealBeat == 4) {
+          timer.cancel();
+          setState(() => _dealBeat = null);
+          _runDealer();
+        } else {
+          setState(() => _dealBeat = _dealBeat! + 1);
+        }
+      });
+    }
+  }
+
+  void _act(BlackjackAction action) {
+    if (_moving || !_game.legalActions.contains(action)) return;
+    _focus.requestFocus();
+    setState(() => _game.act(action));
+    _runDealer();
+  }
+
+  void _runDealer() {
+    if (_game.phase != BlackjackPhase.dealer) return;
+    if (_reduceMotion) {
+      setState(() {
+        while (_game.phase == BlackjackPhase.dealer) {
+          _game.advanceDealer();
+        }
+      });
+    } else {
+      _timer = Timer.periodic(const Duration(milliseconds: 215), (timer) {
+        setState(_game.advanceDealer);
+        if (_game.phase != BlackjackPhase.dealer) timer.cancel();
+      });
+    }
+  }
+
+  void _reset() => setState(() {
+    _game = BlackjackSession();
+    _bet = _chips.first;
+  });
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  String _money(AppLocalizations text, int cents) =>
+      NumberFormat.simpleCurrency(
+        locale: text.localeName,
+        name: 'USD',
+        decimalDigits: cents % 100 == 0 ? 0 : 2,
+      ).format(cents / 100);
+
+  String _outcome(AppLocalizations text, BlackjackOutcome outcome) =>
+      switch (outcome) {
+        BlackjackOutcome.blackjack => text.bjNatural,
+        BlackjackOutcome.win => text.bjWin,
+        BlackjackOutcome.push => text.bjPush,
+        BlackjackOutcome.loss => text.bjLoss,
+        BlackjackOutcome.bust => text.bjBust,
+        BlackjackOutcome.voided => text.bjVoided,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final dealer = _game.dealerCards;
+    final hands = _game.playerHands;
+    final beat = _dealBeat;
+    final legal = _moving ? const <BlackjackAction>{} : _game.legalActions;
+    final betting = !_moving && _game.canBet;
+    final settled = _game.phase == BlackjackPhase.settled;
+    final dealerCards = _shuffling
+        ? const <Card?>[]
+        : beat == null
+        ? dealer
+        : dealer.take(beat ~/ 2).toList();
+    final outcomes = _game.results.map((item) => _outcome(text, item.outcome));
+    final net = _game.net;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(
+          LogicalKeyboardKey.keyH,
+          includeRepeats: false,
+        ): () =>
+            _act(BlackjackAction.hit),
+        const SingleActivator(
+          LogicalKeyboardKey.keyS,
+          includeRepeats: false,
+        ): () =>
+            _act(BlackjackAction.stand),
+        const SingleActivator(
+          LogicalKeyboardKey.keyD,
+          includeRepeats: false,
+        ): () =>
+            _act(BlackjackAction.doubleDown),
+        const SingleActivator(
+          LogicalKeyboardKey.keyP,
+          includeRepeats: false,
+        ): () =>
+            _act(BlackjackAction.split),
+        const SingleActivator(LogicalKeyboardKey.enter, includeRepeats: false):
+            _deal,
+      },
+      child: Focus(
+        focusNode: _focus,
+        autofocus: true,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(text.bjTitle),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(
+                  context,
+                ).push<void>(MaterialPageRoute(builder: widget.pokerBuilder)),
+                child: Text(text.bjPoker),
+              ),
+            ],
+          ),
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                  children: [
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        PopupMenuButton<int>(
+                          tooltip: text.bjTables,
+                          itemBuilder: (_) => [
+                            PopupMenuItem(value: 0, child: Text(text.bjRookie)),
+                            for (final mode in [
+                              text.bjCasino,
+                              text.bjSharp,
+                              text.bjHighRoller,
+                            ])
+                              PopupMenuItem(
+                                enabled: false,
+                                child: Text(text.bjComingSoon(mode)),
+                              ),
+                          ],
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  text.bjRookie,
+                                  style: theme.textTheme.titleSmall,
+                                ),
+                                const Icon(Icons.arrow_drop_down),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Text(
+                          text.bjBankroll(_money(text, _game.bankroll)),
+                          style: const TextStyle(
+                            color: AppTheme.gold,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppTheme.surface,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(text.bjShoe(_game.shoe.shoeNumber)),
+                                Text(text.bjDiscard(_game.shoe.discardedCards)),
+                              ],
+                            ),
+                            const Divider(),
+                            if (_shuffling)
+                              SizedBox(
+                                height: 205,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    TweenAnimationBuilder<double>(
+                                      tween: Tween(begin: -.16, end: .16),
+                                      duration: const Duration(
+                                        milliseconds: 650,
+                                      ),
+                                      curve: Curves.elasticOut,
+                                      builder: (_, angle, child) =>
+                                          Transform.rotate(
+                                            angle: angle,
+                                            child: child,
+                                          ),
+                                      child: const PlayingCard(compact: true),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(text.bjShuffling),
+                                  ],
+                                ),
+                              )
+                            else ...[
+                              _CardRow(
+                                title: text.bjDealer,
+                                cards: dealerCards,
+                                animate: !_reduceMotion,
+                              ),
+                              const SizedBox(height: 14),
+                              if (hands.isEmpty)
+                                _CardRow(
+                                  title: text.bjYou,
+                                  cards: const [],
+                                  animate: !_reduceMotion,
+                                ),
+                              for (var i = 0; i < hands.length; i++) ...[
+                                if (i > 0) const SizedBox(height: 8),
+                                _CardRow(
+                                  title: hands.length == 1
+                                      ? text.bjYou
+                                      : text.bjHand(i + 1),
+                                  cards: beat == null
+                                      ? hands[i]
+                                      : hands[i].take((beat + 1) ~/ 2).toList(),
+                                  animate: !_reduceMotion,
+                                  active:
+                                      legal.isNotEmpty && _game.activeHand == i,
+                                ),
+                              ],
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (!_shuffling && settled)
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          text.bjSettlement(
+                            outcomes.join(text.bjOutcomeSeparator),
+                            net > 0
+                                ? '+${_money(text, net)}'
+                                : _money(text, net),
+                          ),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: net > 0
+                                ? AppTheme.positive
+                                : (net < 0 ? AppTheme.negative : null),
+                          ),
+                        ),
+                      ),
+                    if (betting) ...[
+                      const SizedBox(height: 8),
+                      Text(text.bjBet),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final chip in _chips)
+                            ChoiceChip(
+                              label: Text(_money(text, chip)),
+                              selected: _bet == chip,
+                              onSelected: chip <= _game.bankroll
+                                  ? (_) => setState(() => _bet = chip)
+                                  : null,
+                            ),
+                        ],
+                      ),
+                      if (_game.bankroll < _chips.first)
+                        FilledButton(
+                          onPressed: _reset,
+                          child: Text(text.bjReset),
+                        )
+                      else
+                        FilledButton(
+                          onPressed: _canDeal ? _deal : null,
+                          child: Text(text.bjDeal),
+                        ),
+                    ] else ...[
+                      const SizedBox(height: 8),
+                      LayoutBuilder(
+                        builder: (_, box) => Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            for (final (action, label) in [
+                              (BlackjackAction.hit, text.bjHit),
+                              (BlackjackAction.stand, text.bjStand),
+                              (BlackjackAction.doubleDown, text.bjDouble),
+                              (BlackjackAction.split, text.bjSplit),
+                            ])
+                              SizedBox(
+                                width: math.max(0, (box.maxWidth - 8) / 2),
+                                child: OutlinedButton(
+                                  onPressed: legal.contains(action)
+                                      ? () => _act(action)
+                                      : null,
+                                  child: Text(label),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CardRow extends StatelessWidget {
+  const _CardRow({
+    required this.title,
+    required this.cards,
+    required this.animate,
+    this.active = false,
+  });
+
+  final String title;
+  final List<Card?> cards;
+  final bool animate;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = cards.whereType<Card>().toList();
+    final text = AppLocalizations.of(context);
+    final value = blackjackValue(shown);
+    return Column(
+      children: [
+        Text(
+          shown.isEmpty ? title : text.bjTotal(title, value.total),
+          style: TextStyle(color: active ? AppTheme.gold : null),
+        ),
+        const SizedBox(height: 6),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 5,
+            runSpacing: 5,
+            children: [
+              for (var i = 0; i < cards.length; i++)
+                if (animate)
+                  TweenAnimationBuilder<double>(
+                    key: ValueKey((i, cards[i])),
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 130),
+                    builder: (_, value, child) => Transform.translate(
+                      offset: Offset(0, 12 * (1 - value)),
+                      child: Opacity(opacity: value, child: child),
+                    ),
+                    child: PlayingCard(card: cards[i], compact: true),
+                  )
+                else
+                  PlayingCard(card: cards[i], compact: true),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
