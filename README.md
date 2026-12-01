@@ -40,8 +40,8 @@ flutter pub get
 flutter run -d chrome
 ```
 
-No Supabase setup is needed to try lessons, the AI table, or the local Daily
-puzzle. Progress in the browser is specific to the browser profile and site
+No Supabase setup is needed to play Blackjack or to open the lessons, AI table,
+and local Daily puzzle from the **Poker** menu. Progress in the browser is specific to the browser profile and site
 origin; changing the hostname or port uses separate storage.
 
 ### Build and deploy the web app
@@ -73,6 +73,36 @@ to visitors.
 - The bots implement heuristics, not a solver. The EV coach returns codes and numeric data; the UI can translate the codes. Its static showdown model does not estimate opponents' future actions or fold equity.
 - Add translations next to `apps/mobile/lib/l10n/app_en.arb`. Flutter discovers supported locales during generation; add the corresponding localizations to the iOS Runner project so iOS advertises them. Keep screen copy in ARB files and app colors in `lib/theme/app_theme.dart`.
 
+## Blackjack: Rookie, Casino Floor, and Odds & Sharp Play
+
+- The app opens at the table. Choose a virtual chip bet and **Deal** (Enter), then **Hit** (H), **Stand** (S), **Double** (D), or **Split** (P). The local $1,000 practice bankroll has no hearts, account requirement, or ranking and resets on reload. Start a new bankroll if you cannot afford the $10 minimum.
+- The dealer stands on all 17s, including soft 17. A two-card blackjack pays 3:2, regular wins pay 1:1, and equal totals push unless only one side has a natural. No insurance or surrender.
+- Split matching ranks once, with an equal additional wager. Split aces receive one card each; 21 after any split pays 1:1. Double on any two-card hand (including non-ace splits) with sufficient chips; take one card, then stand. All wagers and payouts use integer cents.
+- At 75% penetration, finish the active hand, then reshuffle before the next deal. If a draw cannot be completed because the shoe is empty, return all wagers. Hi-Lo, aces and ten-value counts include exposed cards only; the dealer hole card counts once revealed. Remaining decks use the physical shoe size divided by 52, and true count divides the running count by that number.
+- Choose **4-Deck Casino Floor** between hands. Its four discard-tray segments each hold a deck’s worth of cards. The shoe resets between hands after 156 of 208 cards are dealt. Rookie and Casino Floor keep separate shoes, bankrolls, and streaks until reload.
+- Every 2–4 hands a Count Pulse pauses play. Tap a choice or press **1–4**; feedback closes automatically or with **Continue**. Rookie asks about played aces, played or remaining 10-value cards, and running count. Casino Floor asks for running or true count. Use exact remaining cards ÷ 52 for true count; round to the nearest integer, with halves away from zero.
+- A correct answer adds $1 in virtual bonus chips, doubled from the third consecutive correct answer; a correct answer within six seconds adds another $1. The HUD shows the last speed bonus and total pulse chip bonus, separate from the hand result. A miss resets the count streak; there are no hearts or answer deadlines.
+- **Odds & Sharp Play** uses a separate four-deck shoe, bankroll, streak, and the same 75% cut and discard tray. Every 2–4 hands with a player decision, an Odds Pulse interrupts that hand’s first decision. Naturals that skip player actions do not advance the cadence. Play resumes at the same decision after answering.
+- Odds pulses ask about busting on a hit or drawing a ten-value card. Options are rounded to the nearest whole percent and at least five percentage points apart. Exact odds use only exposed cards and the public result of the dealer peek: on an ace upcard the unknown hole cannot be a ten, and on a ten upcard it cannot be an ace. The actual hole and shuffled draw order are never used.
+- The one-line coach grades each action against four-deck S17 basic strategy (double after split, no surrender) and the six hard-total deviations below. Apply an index only when its action is legal and it replaces the basic-strategy hit; for example, split eights still take priority when splitting is available. Use the shoe’s unrounded Hi-Lo true count. Each correct deviation adds $2 in virtual chips at settlement, separate from the hand result; correct mid-hand pulse bonuses also post at settlement.
+- **Poker** opens the existing drills, AI table, Daily, and leaderboard.
+
+| Hard total | Dealer upcard | Do this at or above TC |
+|---|---|---|
+| 16 | 10-value | Stand at 0 |
+| 15 | 10-value | Stand at +4 |
+| 12 | 3 | Stand at +2 |
+| 12 | 2 | Stand at +3 |
+| 10 | 10-value | Double at +4 |
+| 11 | Ace | Double at +1 |
+
+### High-Roller Bankroll Run
+
+- Play a separate four-deck shoe with the same 75% cut. Start at $1,000 in virtual chips; one unit is $10. The app saves the balance locally after wagers, settlement, bonuses, and reset. On reload you get a fresh shoe; any already placed but unsettled stakes are not refunded. The shoe and streak are session-only.
+- The wager ramp uses the unrounded true count of the shoe about to be played: **below +2 → 1 unit, +2 to below +3 → 2, +3 to below +4 → 4, +4 and up → 8 (the cap)**. A new shoe starts at zero. If the target is unaffordable, use the largest affordable step up to the target. An above-minimum wager at neutral or negative count gives a **Bad Bet** warning without blocking the deal.
+- Pre-bet pulses alternate between the real shoe’s true count (rounded as in Casino Floor) and a hypothetical bet-ramp question with **1× Min / 2× / 4× / Max (8×)**. At a cut, use a sizing question rather than ask for the old shoe’s count. Correct count answers earn the usual pulse reward; matching the ramp on the very next wager pays that reward a second time at settlement, regardless of the hand outcome.
+- A balance below $10 ends the run. Restart or reset to create a fresh $1,000 run.
+
 ## Chapter 1: Card counting
 
 - Train starts with the 10-card stage. Both players start with two cards. On your turn, draw one and pick one of your three cards to discard. The opponent then draws and discards a randomly chosen card face up, keeping two cards hidden. Play until the draw pile runs out; only the latest discard is visible during play.
@@ -85,6 +115,22 @@ to visitors.
 - Clear all three counting stages to unlock Chapter 2. Its four lessons cover counting outs, the Rule of 2 and 4, combo draws, and dirty outs/known-opponent equity. Practice shows the street and unseen-card count; Exam hides the hint. Both modes have ten questions and save the best grade.
 - Probability guesses earn S/A/B within 3/6/10 percentage points, respectively, otherwise C. Out counts earn S for an exact answer, A for being one away, otherwise C. Each C answer costs one heart; an active lesson can finish at zero. The ten grades are averaged (S/A/B/C = 3/2/1/0), with stage thresholds of 2.7/2/1 for S/A/B. A stage grade of B or better unlocks the next lesson.
 - A flop draw has 47 unseen cards and a turn draw has 46 before any opponent hole cards are known. Two-card hit questions ask about hitting any of today's outs, not backdoor draws or showdown wins. Known-opponent equity enumerates every remaining board and counts a tie as half a win. The catalog accepts curated puzzles and generates more from hand templates with seeded shuffling and suit variations.
+
+## Chapter 3: Hi-Lo counting
+
+Clear Chapter 2 to unlock the one-deck drill, then clear each drill to unlock the next shoe size, up to four decks. Start at zero and keep one running count for the whole drill: add one for ranks 2–6, leave the count unchanged for 7–9, and subtract one for 10–Ace.
+
+Cards appear one at a time, every 650 ms. A drill has four checkpoints, each after another six cards per deck. The first and third ask for the running count; the second and fourth ask for the true count. Divide the running count by the exact decks remaining (cards left ÷ 52), then round to the nearest integer, with halves away from zero.
+
+Each answer has 15 seconds. A wrong or late answer costs one heart, and the run ends if no hearts remain. Four correct answers earn three stars; three earn two and clear the stage; fewer earn one. Best stars are saved locally and sync when Supabase is configured and the Chapter 3 migration is applied.
+
+## Chapter 3: Hand ranges
+
+Hand ranges unlock after Chapter 2, independently of Hi-Lo. Read the position, player style, and action in each six- or nine-player scenario, then tap or drag across the 13×13 matrix to paint hands. Start on a painted cell to erase. Pairs are on the diagonal, suited hands are above it, and offsuit hands are below it. There is no timer.
+
+The review shows matching cells in filled green, missed cells in outlined green, and extra cells in red. The score is matching combinations divided by all combinations in either range, so adding unrelated hands lowers the score. Pairs have six combos, suited hands four, and offsuit hands twelve before removing known board cards. These are authored model ranges, not solver charts or claims about how every player acts.
+
+Earn three stars at 80% overlap or two at 50%. A lower score earns one star and costs a heart. Two stars unlock the next range scenario. Best stars are saved locally and can sync after applying the range-progress migration.
 
 ## Practice: AI Table
 

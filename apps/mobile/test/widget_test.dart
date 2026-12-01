@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:poker_mind_pro/main.dart';
 
+import 'poker_navigation.dart';
+
 void main() {
   testWidgets(
     'English shell displays the engine deck sizes and switches tabs',
     (tester) async {
       await tester.pumpWidget(const PokerMindApp());
-      await tester.pumpAndSettle();
+      await openPoker(tester);
 
       expect(find.text('PokerMind Pro'), findsOneWidget);
       expect(find.text('Training roadmap').hitTestable(), findsOneWidget);

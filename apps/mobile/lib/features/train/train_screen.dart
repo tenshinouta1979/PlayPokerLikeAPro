@@ -16,6 +16,9 @@ import '../daily/daily_banner.dart';
 import '../equity/equity_controller.dart';
 import '../equity/equity_screen.dart';
 import '../equity/equity_text.dart';
+import '../hi_lo/hi_lo_screen.dart';
+import '../ranges/range_screen.dart';
+import '../ranges/range_text.dart';
 
 class TrainScreen extends StatefulWidget {
   const TrainScreen({
@@ -141,6 +144,38 @@ class _TrainScreenState extends State<TrainScreen> {
           puzzles: puzzles,
           mode: mode,
           progress: widget.progress,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _startHiLo(HiLoStage stage) async {
+    if (widget.progress.energy.hearts == 0) {
+      await _showHearts();
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => HiLoScreen(
+          stage: stage,
+          progress: widget.progress,
+          effect: widget.effect,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _startRange(RangeStage stage) async {
+    if (widget.progress.energy.hearts == 0) {
+      await _showHearts();
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => RangeScreen(
+          puzzle: RangePuzzle.forStage(stage),
+          progress: widget.progress,
+          effect: widget.effect,
         ),
       ),
     );
@@ -319,6 +354,86 @@ class _TrainScreenState extends State<TrainScreen> {
                                   ),
                                   onTap: progress.isEquityUnlocked(stage)
                                       ? () => _startEquity(stage)
+                                      : null,
+                                ),
+                              ),
+                          ],
+                          const SizedBox(height: 20),
+                          if (!progress.hiLoUnlocked)
+                            Card(
+                              child: ListTile(
+                                leading: const Icon(Icons.lock_outline),
+                                title: Text(text.chapterThree),
+                                subtitle: Text(text.chapterThreeLocked),
+                              ),
+                            )
+                          else ...[
+                            Text(
+                              text.chapterThree,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 10),
+                            for (final stage in HiLoStage.values)
+                              Card(
+                                child: ListTile(
+                                  leading: Icon(
+                                    progress.isHiLoUnlocked(stage)
+                                        ? Icons.style_outlined
+                                        : Icons.lock_outline,
+                                  ),
+                                  title: Text(text.hiLoDecks(stage.deckCount)),
+                                  subtitle: Text(
+                                    !progress.isHiLoUnlocked(stage)
+                                        ? text.stageLocked
+                                        : progress.hiLoStarsFor(stage) == 0
+                                        ? text.stageCurrent
+                                        : text.starsEarned(
+                                            progress.hiLoStarsFor(stage),
+                                            3,
+                                          ),
+                                  ),
+                                  onTap: progress.isHiLoUnlocked(stage)
+                                      ? () => _startHiLo(stage)
+                                      : null,
+                                ),
+                              ),
+                          ],
+                          const SizedBox(height: 20),
+                          if (!progress.rangesUnlocked)
+                            Card(
+                              child: ListTile(
+                                leading: const Icon(Icons.lock_outline),
+                                title: Text(text.rangeTitle),
+                                subtitle: Text(text.rangeLocked),
+                              ),
+                            )
+                          else ...[
+                            Text(
+                              text.rangeTitle,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 10),
+                            for (final stage in RangeStage.values)
+                              Card(
+                                child: ListTile(
+                                  leading: Icon(
+                                    progress.isRangeUnlocked(stage)
+                                        ? Icons.grid_on
+                                        : Icons.lock_outline,
+                                  ),
+                                  title: Text(rangeStageLabel(text, stage)),
+                                  subtitle: Text(
+                                    !progress.isRangeUnlocked(stage)
+                                        ? text.stageLocked
+                                        : progress.rangeStarsFor(stage) == 0
+                                        ? text.stageCurrent
+                                        : text.starsEarned(
+                                            progress.rangeStarsFor(stage),
+                                            3,
+                                          ),
+                                  ),
+                                  onTap: progress.isRangeUnlocked(stage)
+                                      ? () => _startRange(stage)
                                       : null,
                                 ),
                               ),

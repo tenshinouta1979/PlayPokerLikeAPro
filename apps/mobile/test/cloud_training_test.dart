@@ -8,6 +8,8 @@ import 'package:poker_mind_pro/features/counting/counting_progress.dart';
 import 'package:poker_mind_pro/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'poker_navigation.dart';
+
 class _Preferences extends Fake implements SharedPreferencesAsync {
   final _data = <String, Object>{};
 
@@ -97,27 +99,42 @@ void main() {
     'Offline progress is preserved and reconciles the best score per stage',
     () async {
       final cloud = _Cloud()..online = false;
-      final local = MemoryCountingProgressRepository();
+      final local = LocalCountingProgressRepository(_Preferences());
       final repository = SyncedProgressRepository(local, cloud);
       final progress = CountingProgress(
         stars: {CountingStage.mini: 3},
         equityGrades: {EquityStage.outs: PuzzleGrade.b},
+        hiLoStars: {HiLoStage.oneDeck: 3},
+        rangeStars: {RangeStage.earlyOpen: 3},
         streak: 4,
       );
       await repository.save(progress);
       expect((await repository.load()).stars, progress.stars);
+      expect((await local.load()).hiLoStars, progress.hiLoStars);
+      expect((await local.load()).rangeStars, progress.rangeStars);
       expect(cloud.scores, isEmpty);
 
       cloud.online = true;
       cloud.scores.addAll({
         'counting.mini': 1,
         'equity.outs': PuzzleGrade.s.index,
+        'hilo.oneDeck': 2,
+        'hilo.twoDecks': 2,
+        'range.earlyOpen': 1,
+        'range.buttonOpen': 2,
       });
       final merged = await SyncedProgressRepository(local, cloud).load();
       expect(merged.stars[CountingStage.mini], 3);
       expect(merged.equityGrades[EquityStage.outs], PuzzleGrade.s);
+      expect(merged.hiLoStars, {HiLoStage.oneDeck: 3, HiLoStage.twoDecks: 2});
+      expect(merged.rangeStars, {
+        RangeStage.earlyOpen: 3,
+        RangeStage.buttonOpen: 2,
+      });
       expect(merged.streak, 4);
       expect(cloud.scores['counting.mini'], 3);
+      expect(cloud.scores['hilo.oneDeck'], 3);
+      expect(cloud.scores['range.earlyOpen'], 3);
     },
   );
 
@@ -187,7 +204,7 @@ void main() {
       final cloud = _Cloud();
       final repository = DailyRepository(_Preferences(), cloud: cloud);
       await tester.pumpWidget(PokerMindApp(daily: repository));
-      await tester.pumpAndSettle();
+      await openPoker(tester);
       expect(
         find.text('Community correct rate: 42%').hitTestable(),
         findsOneWidget,
@@ -211,7 +228,7 @@ void main() {
   ) async {
     final cloud = _Cloud();
     await tester.pumpWidget(PokerMindApp(accounts: cloud, leaderboard: cloud));
-    await tester.pumpAndSettle();
+    await openPoker(tester);
     await tester.tap(find.widgetWithText(NavigationDestination, 'Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Anonymous account'), findsOneWidget);

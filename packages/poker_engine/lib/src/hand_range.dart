@@ -72,6 +72,16 @@ final class HandRange {
     return row == column ? 6 : (row < column ? 4 : 12);
   }
 
+  static String notationForCell(int cell) {
+    RangeError.checkValueInInterval(cell, 0, 168, 'cell');
+    final row = cell ~/ 13;
+    final column = cell % 13;
+    if (row == column) return '${_symbols[row]}${_symbols[row]}';
+    return row < column
+        ? '${_symbols[row]}${_symbols[column]}s'
+        : '${_symbols[column]}${_symbols[row]}o';
+  }
+
   int get combinationCount =>
       _cells.fold(0, (sum, cell) => sum + combinationsForCell(cell));
   double get fraction => combinationCount / 1326;

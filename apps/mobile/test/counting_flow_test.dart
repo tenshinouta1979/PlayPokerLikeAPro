@@ -5,6 +5,8 @@ import 'package:poker_mind_pro/features/counting/counting_controller.dart';
 import 'package:poker_mind_pro/features/counting/counting_progress.dart';
 import 'package:poker_mind_pro/main.dart';
 
+import 'poker_navigation.dart';
+
 void main() {
   testWidgets('the mini-stage count prompt asks about ranks, not all Spades', (
     tester,
@@ -30,7 +32,7 @@ void main() {
         countingEffect: (_) {},
       ),
     );
-    await tester.pumpAndSettle();
+    await openPoker(tester);
     await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();
     expect(
@@ -58,7 +60,7 @@ void main() {
         countingEffect: cues.add,
       );
       await tester.pumpWidget(app());
-      await tester.pumpAndSettle();
+      await openPoker(tester);
       expect(find.text('No streak'), findsOneWidget);
       expect(_stage(tester, '26-card challenge').onTap, isNull);
       expect(_stage(tester, '52-card mastery').onTap, isNull);
@@ -82,7 +84,7 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpWidget(app());
-      await tester.pumpAndSettle();
+      await openPoker(tester);
       expect(_stage(tester, '26-card challenge').onTap, isNotNull);
       expect(find.text('3 of 3 stars'), findsOneWidget);
       expect(find.text('1-day streak'), findsOneWidget);
@@ -104,7 +106,7 @@ void main() {
           countingEffect: (_) {},
         ),
       );
-      await tester.pumpAndSettle();
+      await openPoker(tester);
       await tester.tap(find.text('Start'));
       await tester.pumpAndSettle();
       await _reachQuiz(tester, session);

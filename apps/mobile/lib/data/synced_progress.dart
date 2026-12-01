@@ -20,6 +20,10 @@ final class SyncedProgressRepository implements CountingProgressRepository {
       'counting.${entry.key.name}': entry.value,
     for (final entry in progress.equityGrades.entries)
       'equity.${entry.key.name}': entry.value.index,
+    for (final entry in progress.hiLoStars.entries)
+      'hilo.${entry.key.name}': entry.value,
+    for (final entry in progress.rangeStars.entries)
+      'range.${entry.key.name}': entry.value,
   };
 
   CountingProgress _merge(CountingProgress local, Map<String, int> scores) =>
@@ -35,6 +39,14 @@ final class SyncedProgressRepository implements CountingProgressRepository {
           for (final stage in EquityStage.values)
             if (scores['equity.${stage.name}'] case final score?)
               stage: PuzzleGrade.values[score],
+        },
+        hiLoStars: {
+          for (final stage in HiLoStage.values)
+            stage: ?scores['hilo.${stage.name}'],
+        },
+        rangeStars: {
+          for (final stage in RangeStage.values)
+            stage: ?scores['range.${stage.name}'],
         },
       );
 

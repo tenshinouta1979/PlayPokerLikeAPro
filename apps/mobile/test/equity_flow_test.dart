@@ -4,6 +4,8 @@ import 'package:poker_engine/poker_engine.dart';
 import 'package:poker_mind_pro/features/counting/counting_progress.dart';
 import 'package:poker_mind_pro/main.dart';
 
+import 'poker_navigation.dart';
+
 void main() {
   testWidgets('Chapter 2 stays locked until all three counting stages clear', (
     tester,
@@ -18,7 +20,7 @@ void main() {
       ),
     );
     await tester.pumpWidget(PokerMindApp(progressRepository: repository));
-    await tester.pumpAndSettle();
+    await openPoker(tester);
     expect(find.text('Clear all Chapter 1 stages to unlock.'), findsOneWidget);
     expect(find.text('2-1 · Counting outs'), findsNothing);
   });
@@ -35,7 +37,7 @@ void main() {
           equityPuzzleFactory: (stage) => List.filled(10, _flush(stage)),
         ),
       );
-      await tester.pumpAndSettle();
+      await openPoker(tester);
       await _open(tester, 'Practice');
       expect(find.text('[1/10]'), findsOneWidget);
       expect(find.text('Flop → Turn · 47 unseen'), findsOneWidget);
@@ -91,7 +93,7 @@ void main() {
             List.filled(10, _flush(stage, counts: true)),
       ),
     );
-    await tester.pumpAndSettle();
+    await openPoker(tester);
     await _open(tester, 'Exam');
     expect(find.text('Flop → Turn · 47 unseen'), findsNothing);
     expect(find.byType(Slider), findsNothing);

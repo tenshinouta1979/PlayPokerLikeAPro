@@ -10,14 +10,20 @@ final class CountingProgress {
     this.energy = const EnergyState(),
     Map<CountingStage, int> stars = const {},
     Map<EquityStage, PuzzleGrade> equityGrades = const {},
+    Map<HiLoStage, int> hiLoStars = const {},
+    Map<RangeStage, int> rangeStars = const {},
     this.streak = 0,
     this.lastDay,
   }) : stars = Map.unmodifiable(stars),
-       equityGrades = Map.unmodifiable(equityGrades);
+       equityGrades = Map.unmodifiable(equityGrades),
+       hiLoStars = Map.unmodifiable(hiLoStars),
+       rangeStars = Map.unmodifiable(rangeStars);
 
   final EnergyState energy;
   final Map<CountingStage, int> stars;
   final Map<EquityStage, PuzzleGrade> equityGrades;
+  final Map<HiLoStage, int> hiLoStars;
+  final Map<RangeStage, int> rangeStars;
   final int streak;
   final DateTime? lastDay;
 }
@@ -55,6 +61,8 @@ final class LocalCountingProgressRepository
     final data = jsonDecode(saved) as Map<String, dynamic>;
     final stars = data['stars'] as Map<String, dynamic>;
     final grades = data['equityGrades'] as Map<String, dynamic>? ?? const {};
+    final hiLoStars = data['hiLoStars'] as Map<String, dynamic>? ?? const {};
+    final rangeStars = data['rangeStars'] as Map<String, dynamic>? ?? const {};
     DateTime? parseDate(String key) =>
         data[key] == null ? null : DateTime.parse(data[key] as String);
     return CountingProgress(
@@ -70,6 +78,16 @@ final class LocalCountingProgressRepository
         for (final stage in EquityStage.values)
           if (grades.containsKey(stage.name))
             stage: PuzzleGrade.values.byName(grades[stage.name] as String),
+      },
+      hiLoStars: {
+        for (final stage in HiLoStage.values)
+          if (hiLoStars.containsKey(stage.name))
+            stage: hiLoStars[stage.name] as int,
+      },
+      rangeStars: {
+        for (final stage in RangeStage.values)
+          if (rangeStars.containsKey(stage.name))
+            stage: rangeStars[stage.name] as int,
       },
       streak: data['streak'] as int,
       lastDay: parseDate('lastDay'),
@@ -88,6 +106,14 @@ final class LocalCountingProgressRepository
       'equityGrades': {
         for (final entry in progress.equityGrades.entries)
           entry.key.name: entry.value.name,
+      },
+      'hiLoStars': {
+        for (final entry in progress.hiLoStars.entries)
+          entry.key.name: entry.value,
+      },
+      'rangeStars': {
+        for (final entry in progress.rangeStars.entries)
+          entry.key.name: entry.value,
       },
       'streak': progress.streak,
       'lastDay': progress.lastDay?.toIso8601String(),
@@ -126,6 +152,18 @@ final class CountingProgressController extends ChangeNotifier {
       equityUnlocked &&
       (stage.index == 0 ||
           (equityGrade(EquityStage.values[stage.index - 1])?.stars ?? 0) >= 2);
+  bool get hiLoUnlocked => equityUnlocked && nextEquityStage == null;
+  int hiLoStarsFor(HiLoStage stage) => _progress.hiLoStars[stage] ?? 0;
+  bool isHiLoUnlocked(HiLoStage stage) =>
+      hiLoUnlocked &&
+      (stage.index == 0 ||
+          hiLoStarsFor(HiLoStage.values[stage.index - 1]) >= 2);
+  bool get rangesUnlocked => equityUnlocked && nextEquityStage == null;
+  int rangeStarsFor(RangeStage stage) => _progress.rangeStars[stage] ?? 0;
+  bool isRangeUnlocked(RangeStage stage) =>
+      rangesUnlocked &&
+      (stage.index == 0 ||
+          rangeStarsFor(RangeStage.values[stage.index - 1]) >= 2);
 
   int get streak {
     final lastDay = _progress.lastDay;
@@ -187,9 +225,34 @@ final class CountingProgressController extends ChangeNotifier {
     );
   }
 
+  void recordHiLoResult(HiLoStage stage, int stars) {
+    _recordLesson(
+      stars: _progress.stars,
+      equityGrades: _progress.equityGrades,
+      hiLoStars: {
+        ..._progress.hiLoStars,
+        if (stars > hiLoStarsFor(stage)) stage: stars,
+      },
+    );
+  }
+
+  void recordRangeResult(RangeStage stage, int stars) {
+    if (stars < 2) _meter!.spendHeart();
+    _recordLesson(
+      stars: _progress.stars,
+      equityGrades: _progress.equityGrades,
+      rangeStars: {
+        ..._progress.rangeStars,
+        if (stars > rangeStarsFor(stage)) stage: stars,
+      },
+    );
+  }
+
   void _recordLesson({
     required Map<CountingStage, int> stars,
     required Map<EquityStage, PuzzleGrade> equityGrades,
+    Map<HiLoStage, int>? hiLoStars,
+    Map<RangeStage, int>? rangeStars,
   }) {
     final today = _today;
     final last = _progress.lastDay;
@@ -199,7 +262,14 @@ final class CountingProgressController extends ChangeNotifier {
         : today.difference(last ?? today).inDays == 1
         ? _progress.streak + 1
         : 1;
-    _update(stars: stars, equityGrades: equityGrades, day: day, streak: streak);
+    _update(
+      stars: stars,
+      equityGrades: equityGrades,
+      hiLoStars: hiLoStars,
+      rangeStars: rangeStars,
+      day: day,
+      streak: streak,
+    );
   }
 
   void retrySave() => _persist(_progress);
@@ -207,6 +277,8 @@ final class CountingProgressController extends ChangeNotifier {
   void _update({
     required Map<CountingStage, int> stars,
     required Map<EquityStage, PuzzleGrade> equityGrades,
+    Map<HiLoStage, int>? hiLoStars,
+    Map<RangeStage, int>? rangeStars,
     required DateTime? day,
     required int streak,
   }) {
@@ -214,6 +286,8 @@ final class CountingProgressController extends ChangeNotifier {
       energy: energy,
       stars: stars,
       equityGrades: equityGrades,
+      hiLoStars: hiLoStars ?? _progress.hiLoStars,
+      rangeStars: rangeStars ?? _progress.rangeStars,
       lastDay: day,
       streak: streak,
     );
