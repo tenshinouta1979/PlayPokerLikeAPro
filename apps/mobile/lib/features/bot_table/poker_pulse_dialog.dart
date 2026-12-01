@@ -23,6 +23,7 @@ class PokerPulseDialog extends StatelessWidget {
     final t = AppLocalizations.of(context);
     final numbers = NumberFormat.decimalPattern(t.localeName);
     final percents = NumberFormat.percentPattern(t.localeName);
+    final isDecision = pulse.kind == PokerPulseKind.decision;
     String percent(int value) => percents.format(value / 100);
     final question = switch (pulse.kind) {
       PokerPulseKind.outs => t.pokerAskOuts,
@@ -62,7 +63,7 @@ class PokerPulseDialog extends StatelessWidget {
       },
       PokerPulseKind.decision => value < 2 ? t.pokerPulseCall : t.botFold,
     };
-    String? choiceCaption(int value) => pulse.kind != PokerPulseKind.decision
+    String? choiceCaption(int value) => !isDecision
         ? null
         : value.isEven
         ? t.pokerEquityEnough
@@ -71,14 +72,9 @@ class PokerPulseDialog extends StatelessWidget {
     return TablePulseDialog(
       title: t.pokerPulse,
       question: question,
-      hint: pulse.kind == PokerPulseKind.decision
-          ? t.pokerDecisionOdds(
-              percent(pulse.equityPercent!),
-              percent(pulse.potOddsPercent!),
-            )
-          : null,
+      alignment: isDecision ? Alignment.topCenter : Alignment.center,
       details: switch (pulse.kind) {
-        PokerPulseKind.potOdds => Wrap(
+        PokerPulseKind.potOdds || PokerPulseKind.decision => Wrap(
           spacing: 12,
           alignment: WrapAlignment.center,
           children: [
@@ -86,7 +82,6 @@ class PokerPulseDialog extends StatelessWidget {
             Text(t.botCall(numbers.format(spot.legal!.toCall))),
           ],
         ),
-        PokerPulseKind.decision => null,
         _ => Wrap(
           spacing: 14,
           runSpacing: 6,
@@ -111,10 +106,18 @@ class PokerPulseDialog extends StatelessWidget {
       correctIndex: pulse.choices.indexOf(pulse.answer),
       onAnswer: (index, elapsed) {
         final reward = onAnswer(pulse.choices[index], elapsed);
-        if (reward.correct) return t.bjCorrect;
         final value = choiceLabel(pulse.answer);
         final caption = choiceCaption(pulse.answer);
-        return t.bjIncorrect(caption == null ? value : '$value · $caption');
+        final result = reward.correct
+            ? t.bjCorrect
+            : t.bjIncorrect(caption == null ? value : '$value · $caption');
+        return isDecision
+            ? t.pokerDecisionFeedback(
+                result,
+                percent(pulse.equityPercent!),
+                percent(pulse.potOddsPercent!),
+              )
+            : result;
       },
     );
   }

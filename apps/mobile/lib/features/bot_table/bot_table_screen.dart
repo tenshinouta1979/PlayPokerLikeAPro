@@ -114,7 +114,9 @@ class _BotTableScreenState extends State<BotTableScreen> {
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      barrierColor: AppTheme.pulseShade,
+      barrierColor: pulse.kind == engine.PokerPulseKind.decision
+          ? AppTheme.pulseShade.withValues(alpha: .55)
+          : AppTheme.pulseShade,
       animationStyle: MediaQuery.disableAnimationsOf(context)
           ? AnimationStyle.noAnimation
           : null,

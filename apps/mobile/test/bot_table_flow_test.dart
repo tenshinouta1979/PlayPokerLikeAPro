@@ -272,51 +272,75 @@ void main() {
     );
   });
 
-  testWidgets('a missed decision pulse names the correct reason', (
-    tester,
-  ) async {
-    final pulse = PokerPulse.generate(
-      PokerPulseKind.decision,
-      hero: const [Card(Suit.spades, Rank.ace), Card(Suit.spades, Rank.king)],
-      board: const [
-        Card(Suit.spades, Rank.queen),
-        Card(Suit.spades, Rank.jack),
-        Card(Suit.spades, Rank.ten),
-      ],
-      pot: 300,
-      toCall: 100,
-      opponents: 1,
-      seed: 42,
-    )!;
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: PokerPulseDialog(
-          pulse: pulse,
-          spot: BotTableSession(seed: 66).view,
-          onAnswer: (choice, _) {
-            expect(choice, 1);
-            return (correct: false, fast: false, streak: 0, chips: 0);
-          },
-        ),
-      ),
+  for (final correct in [true, false]) {
+    testWidgets(
+      'decision percentages only appear after a ${correct ? 'correct' : 'missed'} answer',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final table = BotTableSession(seed: 15);
+        while (!table.view.heroTurn) {
+          table.applyBotMove(decideBotTableTurn(table.turn()));
+        }
+        final spot = table.view;
+        final toCall = spot.legal!.toCall;
+        final pulse = PokerPulse.generate(
+          PokerPulseKind.decision,
+          hero: const [
+            Card(Suit.spades, Rank.ace),
+            Card(Suit.spades, Rank.king),
+          ],
+          board: const [
+            Card(Suit.spades, Rank.queen),
+            Card(Suit.spades, Rank.jack),
+            Card(Suit.spades, Rank.ten),
+          ],
+          pot: spot.pot,
+          toCall: toCall,
+          opponents: 1,
+          seed: 42,
+        )!;
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PokerPulseDialog(
+              pulse: pulse,
+              spot: spot,
+              onAnswer: (choice, _) {
+                expect(choice, correct ? pulse.answer : 1);
+                return (correct: correct, fast: false, streak: 0, chips: 0);
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Pot: ${spot.pot}'), findsOneWidget);
+        expect(find.text('Call $toCall'), findsOneWidget);
+        expect(find.textContaining('%'), findsNothing);
+        final keys = [
+          LogicalKeyboardKey.digit1,
+          LogicalKeyboardKey.digit2,
+          LogicalKeyboardKey.digit3,
+          LogicalKeyboardKey.digit4,
+        ];
+        await tester.sendKeyEvent(
+          keys[pulse.choices.indexOf(correct ? pulse.answer : 1)],
+        );
+        await tester.pumpAndSettle();
+        final result = correct
+            ? 'Correct!'
+            : 'Not quite — the answer was Call · Enough equity.';
+        expect(
+          find.text(
+            '$result · Est. equity 100% / need ${pulse.potOddsPercent}%',
+          ),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
     );
-    await tester.pumpAndSettle();
-    final keys = [
-      LogicalKeyboardKey.digit1,
-      LogicalKeyboardKey.digit2,
-      LogicalKeyboardKey.digit3,
-      LogicalKeyboardKey.digit4,
-    ];
-    await tester.sendKeyEvent(keys[pulse.choices.indexOf(1)]);
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Not quite — the answer was Call · Enough equity.'),
-      findsOneWidget,
-    );
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+  }
 
   testWidgets('Poker opens directly to Hold’em and can switch back', (
     tester,

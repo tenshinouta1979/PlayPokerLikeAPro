@@ -95,6 +95,7 @@ class TablePulseDialog extends StatefulWidget {
     required this.question,
     this.hint,
     this.details,
+    this.alignment = Alignment.center,
     required this.choices,
     required this.correctIndex,
     required this.onAnswer,
@@ -104,6 +105,7 @@ class TablePulseDialog extends StatefulWidget {
   final String question;
   final String? hint;
   final Widget? details;
+  final Alignment alignment;
   final List<({String value, String? caption})> choices;
   final int correctIndex;
   final String Function(int, Duration) onAnswer;
@@ -172,7 +174,8 @@ class _TablePulseDialogState extends State<TablePulseDialog> {
           child: Dialog.fullscreen(
             backgroundColor: Colors.transparent,
             child: SafeArea(
-              child: Center(
+              child: Align(
+                alignment: widget.alignment,
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
