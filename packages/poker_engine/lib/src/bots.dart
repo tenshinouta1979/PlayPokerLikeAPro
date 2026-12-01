@@ -47,9 +47,12 @@ final class BotProfile {
   final double bluffFrequency;
 
   /// Includes the threshold cell when it overlaps the desired VPIP.
-  HandRange get openingRange => HandRange.fromCells([
+  HandRange get openingRange => _range(vpip);
+  HandRange get raisingRange => _range(pfr);
+
+  static HandRange _range(double fraction) => HandRange.fromCells([
         for (final entry in _startingHands.entries)
-          if (entry.value / 1326 < vpip) entry.key,
+          if (entry.value / 1326 < fraction) entry.key,
       ]);
 }
 

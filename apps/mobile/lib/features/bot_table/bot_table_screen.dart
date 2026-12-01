@@ -139,6 +139,11 @@ class _BotTableScreenState extends State<BotTableScreen> {
       ),
     );
     if (!mounted) return;
+    final followUp = _pulses.pending;
+    if (followUp != null && followUp != pulse) {
+      await _showPulse(followUp);
+      return;
+    }
     setState(() => _pulseOpen = false);
     _focus.requestFocus();
   }
