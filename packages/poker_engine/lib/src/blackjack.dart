@@ -136,6 +136,12 @@ final class BlackjackSession {
   List<BlackjackResult> get results => _results;
   int get net => results.fold(0, (sum, line) => sum + line.paid - line.wager);
 
+  void creditTrainingBonus(int cents) {
+    if (!canBet) throw StateError('Training bonuses are paid between hands.');
+    RangeError.checkNotNegative(cents, 'cents');
+    _bankroll += cents;
+  }
+
   Set<BlackjackAction> get legalActions {
     if (phase != BlackjackPhase.player) return const {};
     final hand = _hands[_active];

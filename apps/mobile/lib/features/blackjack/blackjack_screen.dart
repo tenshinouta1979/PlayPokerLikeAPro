@@ -9,11 +9,18 @@ import 'package:poker_engine/poker_engine.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../shared/playing_card.dart';
+import 'blackjack_pulse_dialog.dart';
 
 class BlackjackScreen extends StatefulWidget {
-  const BlackjackScreen({super.key, this.session, required this.pokerBuilder});
+  const BlackjackScreen({
+    super.key,
+    this.session,
+    this.pulseSeed,
+    required this.pokerBuilder,
+  });
 
   final BlackjackSession? session;
+  final int? pulseSeed;
   final WidgetBuilder pokerBuilder;
 
   @override
@@ -22,15 +29,24 @@ class BlackjackScreen extends StatefulWidget {
 
 class _BlackjackScreenState extends State<BlackjackScreen> {
   static const _chips = [1000, 2500, 5000, 10000];
-  late var _game = widget.session ?? BlackjackSession();
-  var _bet = _chips.first;
+  late final _tables = {
+    1: _Table(widget.session ?? BlackjackSession(), widget.pulseSeed),
+  };
+  int _decks = 1;
+  _Table get _table => _tables[_decks]!;
+  BlackjackSession get _game => _table.game;
+  int get _bet => _table.bet;
   int? _dealBeat;
   bool _shuffling = false;
+  bool _quizOpen = false;
   Timer? _timer;
   final _focus = FocusNode();
 
   bool get _moving =>
-      _shuffling || _dealBeat != null || _game.phase == BlackjackPhase.dealer;
+      _shuffling ||
+      _quizOpen ||
+      _dealBeat != null ||
+      _game.phase == BlackjackPhase.dealer;
   bool get _canDeal => !_moving && _game.canBet && _bet <= _game.bankroll;
   bool get _reduceMotion => MediaQuery.disableAnimationsOf(context);
 
@@ -70,7 +86,11 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
     if (_moving || !_game.legalActions.contains(action)) return;
     _focus.requestFocus();
     setState(() => _game.act(action));
-    _runDealer();
+    if (_game.phase == BlackjackPhase.settled) {
+      _handCompleted();
+    } else {
+      _runDealer();
+    }
   }
 
   void _runDealer() {
@@ -81,18 +101,54 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
           _game.advanceDealer();
         }
       });
+      _handCompleted();
     } else {
       _timer = Timer.periodic(const Duration(milliseconds: 215), (timer) {
         setState(_game.advanceDealer);
-        if (_game.phase != BlackjackPhase.dealer) timer.cancel();
+        if (_game.phase != BlackjackPhase.dealer) {
+          timer.cancel();
+          _handCompleted();
+        }
       });
     }
   }
 
-  void _reset() => setState(() {
-    _game = BlackjackSession();
-    _bet = _chips.first;
-  });
+  _Table _newTable(int decks) => _Table(
+    BlackjackSession(shoe: BlackjackShoe(deckCount: decks)),
+    widget.pulseSeed,
+  );
+
+  void _reset() => setState(() => _tables[_decks] = _newTable(_decks));
+
+  void _switchTable(int decks) {
+    if (_moving || !_game.canBet || decks == _decks) return;
+    setState(() {
+      _tables.putIfAbsent(decks, () => _newTable(decks));
+      _decks = decks;
+    });
+    _focus.requestFocus();
+  }
+
+  Future<void> _handCompleted() async {
+    final quiz = _table.pulses.handCompleted(_game.shoe);
+    if (quiz == null) return;
+    setState(() => _quizOpen = true);
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => BlackjackPulseDialog(
+        quiz: quiz,
+        onAnswer: (choice, elapsed) {
+          final reward = _table.pulses.answer(choice, elapsed);
+          setState(() => _game.creditTrainingBonus(reward.chips));
+          return reward;
+        },
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _quizOpen = false);
+    _focus.requestFocus();
+  }
 
   @override
   void dispose() {
@@ -135,6 +191,8 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
         : dealer.take(beat ~/ 2).toList();
     final outcomes = _game.results.map((item) => _outcome(text, item.outcome));
     final net = _game.net;
+    final pulses = _table.pulses;
+    final reward = pulses.lastReward;
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(
@@ -168,9 +226,11 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
             title: Text(text.bjTitle),
             actions: [
               TextButton(
-                onPressed: () => Navigator.of(
-                  context,
-                ).push<void>(MaterialPageRoute(builder: widget.pokerBuilder)),
+                onPressed: _moving
+                    ? null
+                    : () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(builder: widget.pokerBuilder),
+                      ),
                 child: Text(text.bjPoker),
               ),
             ],
@@ -188,10 +248,12 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                       children: [
                         PopupMenuButton<int>(
                           tooltip: text.bjTables,
+                          enabled: betting,
+                          onSelected: _switchTable,
                           itemBuilder: (_) => [
-                            PopupMenuItem(value: 0, child: Text(text.bjRookie)),
+                            PopupMenuItem(value: 1, child: Text(text.bjRookie)),
+                            PopupMenuItem(value: 4, child: Text(text.bjCasino)),
                             for (final mode in [
-                              text.bjCasino,
                               text.bjSharp,
                               text.bjHighRoller,
                             ])
@@ -206,7 +268,7 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  text.bjRookie,
+                                  _decks == 1 ? text.bjRookie : text.bjCasino,
                                   style: theme.textTheme.titleSmall,
                                 ),
                                 const Icon(Icons.arrow_drop_down),
@@ -221,6 +283,19 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
+                      ],
+                    ),
+                    Wrap(
+                      spacing: 12,
+                      children: [
+                        Text(text.bjStreak(pulses.streak, pulses.multiplier)),
+                        if (reward != null)
+                          Text(
+                            text.bjRewards(
+                              '+${_money(text, reward.speedBonus)}',
+                              '+${_money(text, reward.chips)}',
+                            ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -240,6 +315,8 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                                 Text(text.bjDiscard(_game.shoe.discardedCards)),
                               ],
                             ),
+                            if (_decks == 4)
+                              _DiscardTray(count: _game.shoe.discardedCards),
                             const Divider(),
                             if (_shuffling)
                               SizedBox(
@@ -326,7 +403,7 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                               label: Text(_money(text, chip)),
                               selected: _bet == chip,
                               onSelected: chip <= _game.bankroll
-                                  ? (_) => setState(() => _bet = chip)
+                                  ? (_) => setState(() => _table.bet = chip)
                                   : null,
                             ),
                         ],
@@ -373,6 +450,48 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Table {
+  _Table(this.game, int? pulseSeed)
+    : pulses = BlackjackPulseSession(seed: pulseSeed);
+
+  final BlackjackSession game;
+  final BlackjackPulseSession pulses;
+  int bet = _BlackjackScreenState._chips.first;
+}
+
+class _DiscardTray extends StatelessWidget {
+  const _DiscardTray({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppLocalizations.of(context);
+    return Semantics(
+      label: text.bjTray,
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          Text(text.bjTray),
+          const SizedBox(width: 8),
+          for (var deck = 0; deck < 4; deck++) ...[
+            Expanded(
+              child: LinearProgressIndicator(
+                value: ((count - 52 * deck) / 52).clamp(0.0, 1.0),
+                color: AppTheme.gold,
+                backgroundColor: AppTheme.background,
+                minHeight: 8,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            if (deck < 3) const SizedBox(width: 3),
+          ],
+        ],
       ),
     );
   }

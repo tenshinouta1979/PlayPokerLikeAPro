@@ -2,10 +2,166 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:poker_engine/poker_engine.dart';
+import 'package:poker_mind_pro/features/blackjack/blackjack_screen.dart';
 import 'package:poker_mind_pro/features/shared/playing_card.dart';
 import 'package:poker_mind_pro/main.dart';
+import 'package:poker_mind_pro/l10n/generated/app_localizations.dart';
+import 'package:poker_mind_pro/theme/app_theme.dart';
 
 void main() {
+  testWidgets(
+    'pulse blocks the table, accepts a key and a tap, and awards chips',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final game = BlackjackSession(shoe: BlackjackShoe(seed: 27));
+      final expected = BlackjackPulseSession(seed: 7);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: BlackjackScreen(
+            session: game,
+            pulseSeed: 7,
+            pokerBuilder: (_) => const SizedBox.shrink(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<BlackjackPulse> nextPulse() async {
+        for (var hand = 0; hand < 4; hand++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pump();
+          expect(
+            tester
+                .widget<TextButton>(find.widgetWithText(TextButton, 'Poker'))
+                .onPressed,
+            isNull,
+          );
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pumpAndSettle();
+          if (game.phase == BlackjackPhase.player) {
+            await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+          }
+          for (var i = 0; i < 9 && game.phase == BlackjackPhase.dealer; i++) {
+            await tester.pump(const Duration(milliseconds: 215));
+          }
+          expect(game.phase, BlackjackPhase.settled);
+          await tester.pumpAndSettle();
+          final pulse = expected.handCompleted(game.shoe);
+          if (pulse != null) return pulse;
+          expect(find.text('Count Pulse'), findsNothing);
+        }
+        throw TestFailure('No pulse within four hands');
+      }
+
+      final quiz = await nextPulse();
+      final options = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(FilledButton),
+      );
+      expect(options, findsNWidgets(4));
+      final dealt = game.shoe.dealtCards;
+      final bankroll = game.bankroll;
+      final net = game.net;
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyH);
+      await tester.pumpAndSettle();
+      expect(game.shoe.dealtCards, dealt);
+      expect(game.bankroll, bankroll);
+      final index = quiz.choices.indexOf(quiz.answer);
+      final correctKey = [
+        LogicalKeyboardKey.digit1,
+        LogicalKeyboardKey.digit2,
+        LogicalKeyboardKey.digit3,
+        LogicalKeyboardKey.digit4,
+      ][index];
+      await tester.sendKeyEvent(correctKey);
+      expected.answer(quiz.answer, Duration.zero);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Correct!'), findsOneWidget);
+      expect(game.bankroll, bankroll + 200);
+      expect(game.net, net);
+      await tester.pump(const Duration(milliseconds: 1400));
+      await tester.pumpAndSettle();
+      expect(find.text('Count Pulse'), findsNothing);
+      expect(find.text('Count Streak: 1 · 1×'), findsOneWidget);
+
+      final second = await nextPulse();
+      final wrong = second.choices.indexWhere((n) => n != second.answer);
+      await tester.tap(options.at(wrong));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Not quite'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(options.at(wrong))
+            .style!
+            .backgroundColor!
+            .resolve({WidgetState.disabled}),
+        AppTheme.negative,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              options.at(second.choices.indexOf(second.answer)),
+            )
+            .style!
+            .backgroundColor!
+            .resolve({WidgetState.disabled}),
+        AppTheme.positive,
+      );
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Count Streak: 0 · 1×'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Casino Floor has four discard segments and a separate shoe', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const PokerMindApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1-Deck Rookie Table'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4-Deck Casino Floor'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard tray'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNWidgets(4));
+    final emptySegments = tester.widgetList<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(
+      emptySegments.every(
+        (segment) =>
+            segment.value == 0 && segment.color != segment.backgroundColor,
+      ),
+      isTrue,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    if (find.text('Stand [S]').hitTestable().evaluate().isNotEmpty) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    }
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widgetList<LinearProgressIndicator>(
+            find.byType(LinearProgressIndicator),
+          )
+          .first
+          .value,
+      greaterThan(0),
+    );
+    await tester.tap(find.text('4-Deck Casino Floor'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1-Deck Rookie Table'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discards: 0'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
   testWidgets('Rookie is home, and keyboard plays a hand at phone width', (
     tester,
   ) async {

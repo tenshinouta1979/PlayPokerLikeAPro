@@ -14,3 +14,4 @@ export 'src/holdem.dart';
 export 'src/bot_table.dart';
 export 'src/bots.dart';
 export 'src/blackjack.dart';
+export 'src/blackjack_pulse.dart';

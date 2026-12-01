@@ -73,13 +73,16 @@ to visitors.
 - The bots implement heuristics, not a solver. The EV coach returns codes and numeric data; the UI can translate the codes. Its static showdown model does not estimate opponents' future actions or fold equity.
 - Add translations next to `apps/mobile/lib/l10n/app_en.arb`. Flutter discovers supported locales during generation; add the corresponding localizations to the iOS Runner project so iOS advertises them. Keep screen copy in ARB files and app colors in `lib/theme/app_theme.dart`.
 
-## Blackjack: 1-Deck Rookie Table
+## Blackjack: Rookie and Casino Floor
 
 - The app opens at the table. Choose a virtual chip bet and **Deal** (Enter), then **Hit** (H), **Stand** (S), **Double** (D), or **Split** (P). The local $1,000 practice bankroll has no hearts, account requirement, or ranking and resets on reload. Start a new bankroll if you cannot afford the $10 minimum.
 - The dealer stands on all 17s, including soft 17. A two-card blackjack pays 3:2, regular wins pay 1:1, and equal totals push unless only one side has a natural. No insurance or surrender.
 - Split matching ranks once, with an equal additional wager. Split aces receive one card each; 21 after any split pays 1:1. Double on any two-card hand (including non-ace splits) with sufficient chips; take one card, then stand. All wagers and payouts use integer cents.
 - At 75% penetration, finish the active hand, then reshuffle before the next deal. If a draw cannot be completed because the shoe is empty, return all wagers. Hi-Lo, aces and ten-value counts include exposed cards only; the dealer hole card counts once revealed. Remaining decks use the physical shoe size divided by 52, and true count divides the running count by that number.
-- The other tables are marked coming soon; no quiz pulses are in this release. **Poker** opens the existing drills, AI table, Daily, and leaderboard.
+- Choose **4-Deck Casino Floor** between hands. Its four discard-tray segments each hold a deck’s worth of cards. The shoe resets between hands after 156 of 208 cards are dealt. Rookie and Casino Floor keep separate shoes, bankrolls, and streaks until reload.
+- Every 2–4 hands a Count Pulse pauses play. Tap a choice or press **1–4**; feedback closes automatically or with **Continue**. Rookie asks about played aces, played or remaining 10-value cards, and running count. Casino Floor asks for running or true count. Use exact remaining cards ÷ 52 for true count; round to the nearest integer, with halves away from zero.
+- A correct answer adds $1 in virtual bonus chips, doubled from the third consecutive correct answer; a correct answer within six seconds adds another $1. The HUD shows the last speed bonus and total pulse chip bonus, separate from the hand result. A miss resets the count streak; there are no hearts or answer deadlines.
+- Odds & Sharp Play and High-Roller Bankroll Run are marked coming soon. **Poker** opens the existing drills, AI table, Daily, and leaderboard.
 
 ## Chapter 1: Card counting
 
