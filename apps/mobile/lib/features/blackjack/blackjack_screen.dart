@@ -14,7 +14,8 @@ import 'blackjack_pulse_dialog.dart';
 enum _Mode {
   rookie(1),
   casino(4),
-  sharp(4);
+  sharp(4),
+  bankroll(4);
 
   const _Mode(this.decks);
   final int decks;
@@ -25,12 +26,18 @@ class BlackjackScreen extends StatefulWidget {
     super.key,
     this.session,
     this.sharpSession,
+    this.highRollerSession,
+    this.highRollerBalance,
+    this.saveHighRoller,
     this.pulseSeed,
     required this.pokerBuilder,
   });
 
   final BlackjackSession? session;
   final BlackjackSession? sharpSession;
+  final BlackjackSession? highRollerSession;
+  final int? highRollerBalance;
+  final Future<void> Function(int)? saveHighRoller;
   final int? pulseSeed;
   final WidgetBuilder pokerBuilder;
 
@@ -47,6 +54,8 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
     ),
     if (widget.sharpSession case final session?)
       _Mode.sharp: _Table(session, widget.pulseSeed),
+    if (widget.highRollerSession case final session?)
+      _Mode.bankroll: _Table(session, widget.pulseSeed),
   };
   _Mode _mode = _Mode.rookie;
   _Table get _table => _tables[_mode]!;
@@ -55,6 +64,7 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
   int? _dealBeat;
   bool _shuffling = false;
   bool _quizOpen = false;
+  bool _saveFailed = false;
   Timer? _timer;
   final _focus = FocusNode();
 
@@ -65,10 +75,31 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
       _game.phase == BlackjackPhase.dealer;
   bool get _canDeal => !_moving && _game.canBet && _bet <= _game.bankroll;
   bool get _reduceMotion => MediaQuery.disableAnimationsOf(context);
+  bool get _isBankroll => _mode == _Mode.bankroll;
+  bool get _runOver =>
+      _isBankroll && _game.canBet && _game.bankroll < highRollerUnit;
+
+  HighRollerBetGrade _gradeBet() => gradeHighRollerBet(
+    wager: _bet,
+    bankroll: _game.bankroll,
+    trueCount: highRollerWagerCount(_game),
+    correctCountReward: _table.correctCountReward,
+  );
+
+  Future<void> _saveBankroll() async {
+    if (!_isBankroll) return;
+    try {
+      await widget.saveHighRoller?.call(_game.bankroll);
+      if (mounted && _saveFailed) setState(() => _saveFailed = false);
+    } catch (_) {
+      if (mounted && !_saveFailed) setState(() => _saveFailed = true);
+    }
+  }
 
   void _deal() {
     if (!_canDeal) return;
     _focus.requestFocus();
+    if (_isBankroll) _table.wagerGrade = _gradeBet();
     if (_game.willShuffle && !_reduceMotion) {
       setState(() => _shuffling = true);
       _timer = Timer(const Duration(milliseconds: 650), _startHand);
@@ -82,8 +113,13 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
       _shuffling = false;
       _game.startHand(_bet);
       _table.coach = null;
+      if (_isBankroll) {
+        _table.trainingBonus = _table.wagerGrade!.bonus;
+        _table.correctCountReward = 0;
+      }
       _dealBeat = _reduceMotion ? null : 1;
     });
+    _saveBankroll();
     if (_dealBeat == null) {
       _initialDecision();
     } else {
@@ -124,6 +160,7 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
     if (_game.phase == BlackjackPhase.settled) {
       _handCompleted();
     } else {
+      _saveBankroll();
       _runDealer();
     }
   }
@@ -148,29 +185,47 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
     }
   }
 
-  _Table _newTable(_Mode mode) => _Table(
-    BlackjackSession(shoe: BlackjackShoe(deckCount: mode.decks)),
+  _Table _newTable(_Mode mode, {int? balance}) => _Table(
+    BlackjackSession(
+      shoe: BlackjackShoe(deckCount: mode.decks),
+      startingBankroll: balance ?? highRollerStartingBankroll,
+    ),
     widget.pulseSeed,
   );
 
-  void _reset() => setState(() => _tables[_mode] = _newTable(_mode));
+  void _reset() {
+    setState(() => _tables[_mode] = _newTable(_mode));
+    _saveBankroll();
+  }
 
   void _switchTable(_Mode mode) {
     if (_moving || !_game.canBet || mode == _mode) return;
     setState(() {
-      _tables.putIfAbsent(mode, () => _newTable(mode));
+      _tables.putIfAbsent(
+        mode,
+        () => _newTable(
+          mode,
+          balance: mode == _Mode.bankroll ? widget.highRollerBalance : null,
+        ),
+      );
       _mode = mode;
     });
     _focus.requestFocus();
   }
 
   void _handCompleted() {
-    if (_mode == _Mode.sharp) {
+    if (_mode == _Mode.sharp || _isBankroll) {
       if (_table.trainingBonus > 0) {
         setState(() {
           _game.creditTrainingBonus(_table.trainingBonus);
           _table.trainingBonus = 0;
         });
+      }
+      if (_isBankroll) {
+        if (_bet > _game.bankroll) setState(() => _table.bet = highRollerUnit);
+        _saveBankroll();
+        final quiz = _table.pulses.bankrollHandCompleted(_game);
+        if (quiz != null) _showPulse(quiz);
       }
       return;
     }
@@ -190,10 +245,14 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
           setState(() {
             if (_game.canBet) {
               _game.creditTrainingBonus(reward.chips);
+              if (_isBankroll && quiz.kind == BlackjackPulseKind.trueCount) {
+                _table.correctCountReward = reward.chips;
+              }
             } else {
               _table.trainingBonus += reward.chips;
             }
           });
+          _saveBankroll();
           return reward;
         },
       ),
@@ -231,6 +290,7 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
     _Mode.rookie => text.bjRookie,
     _Mode.casino => text.bjCasino,
     _Mode.sharp => text.bjSharp,
+    _Mode.bankroll => text.bjHighRoller,
   };
 
   String _coachText(AppLocalizations text, _Coach coach) {
@@ -272,6 +332,12 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
     final pulses = _table.pulses;
     final reward = pulses.lastReward;
     final coach = _table.coach;
+    final chips = _isBankroll
+        ? [for (final units in highRollerBetUnits) units * highRollerUnit]
+        : _chips;
+    final grade = _isBankroll && !_runOver
+        ? (betting ? _gradeBet() : _table.wagerGrade)
+        : null;
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(
@@ -335,19 +401,17 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                                 value: mode,
                                 child: Text(_modeName(text, mode)),
                               ),
-                            PopupMenuItem(
-                              enabled: false,
-                              child: Text(text.bjComingSoon(text.bjHighRoller)),
-                            ),
                           ],
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  _modeName(text, _mode),
-                                  style: theme.textTheme.titleSmall,
+                                Flexible(
+                                  child: Text(
+                                    _modeName(text, _mode),
+                                    style: theme.textTheme.titleSmall,
+                                  ),
                                 ),
                                 const Icon(Icons.arrow_drop_down),
                               ],
@@ -453,6 +517,28 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    if (_isBankroll && _saveFailed)
+                      Text(text.bjBankrollSaveFailed),
+                    if (grade != null && !_quizOpen)
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          grade.badBet
+                              ? text.bjBadBet
+                              : !grade.correct
+                              ? text.bjOffRamp
+                              : grade.bonus > 0
+                              ? text.bjBetBonus(_money(text, grade.bonus))
+                              : text.bjGoodBet,
+                          style: TextStyle(
+                            color: grade.badBet
+                                ? AppTheme.negative
+                                : grade.correct
+                                ? AppTheme.positive
+                                : null,
+                          ),
+                        ),
+                      ),
                     if (coach != null)
                       Semantics(
                         liveRegion: true,
@@ -482,13 +568,20 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                           ),
                         ),
                       ),
-                    if (betting) ...[
+                    if (betting && _runOver) ...[
+                      Text(text.bjRunOver(_money(text, _game.bankroll))),
+                      FilledButton(
+                        onPressed: _reset,
+                        child: Text(text.bjRestartRun),
+                      ),
+                    ] else if (betting) ...[
                       const SizedBox(height: 8),
                       Text(text.bjBet),
+                      if (_isBankroll) Text(text.bjBetRamp),
                       Wrap(
                         spacing: 8,
                         children: [
-                          for (final chip in _chips)
+                          for (final chip in chips)
                             ChoiceChip(
                               label: Text(_money(text, chip)),
                               selected: _bet == chip,
@@ -507,6 +600,11 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                         FilledButton(
                           onPressed: _canDeal ? _deal : null,
                           child: Text(text.bjDeal),
+                        ),
+                      if (_isBankroll)
+                        TextButton(
+                          onPressed: _reset,
+                          child: Text(text.bjResetRun),
                         ),
                     ] else ...[
                       const SizedBox(height: 8),
@@ -553,6 +651,8 @@ class _Table {
   final BlackjackPulseSession pulses;
   int bet = _BlackjackScreenState._chips.first;
   int trainingBonus = 0;
+  int correctCountReward = 0;
+  HighRollerBetGrade? wagerGrade;
   _Coach? coach;
 }
 

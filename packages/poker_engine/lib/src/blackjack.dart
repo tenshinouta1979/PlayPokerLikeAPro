@@ -109,7 +109,7 @@ final class BlackjackSession {
   BlackjackSession({BlackjackShoe? shoe, this.startingBankroll = 100000})
       : shoe = shoe ?? BlackjackShoe(),
         _bankroll = startingBankroll {
-    if (startingBankroll <= 0) {
+    if (startingBankroll < 0) {
       throw ArgumentError.value(startingBankroll, 'startingBankroll');
     }
   }

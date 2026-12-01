@@ -14,6 +14,7 @@ export 'src/holdem.dart';
 export 'src/bot_table.dart';
 export 'src/bots.dart';
 export 'src/blackjack.dart';
+export 'src/blackjack_bankroll.dart';
 export 'src/blackjack_odds.dart';
 export 'src/blackjack_pulse.dart';
 export 'src/blackjack_strategy.dart';

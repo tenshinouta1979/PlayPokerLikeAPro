@@ -4,6 +4,7 @@ import 'package:poker_engine/poker_engine.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/daily_repository.dart';
+import 'data/high_roller_bankroll.dart';
 import 'data/supabase_training.dart';
 import 'data/synced_progress.dart';
 import 'data/training_cloud.dart';
@@ -20,6 +21,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final preferences = SharedPreferencesAsync();
   final local = LocalCountingProgressRepository(preferences);
+  final highRoller = HighRollerBankroll(preferences);
+  final bankroll = await highRoller.load();
   final cloud = await SupabaseTraining.configured();
   runApp(
     PokerMindApp(
@@ -29,6 +32,8 @@ Future<void> main() async {
       daily: DailyRepository(preferences, cloud: cloud),
       accounts: cloud,
       leaderboard: cloud,
+      highRollerBalance: bankroll,
+      saveHighRoller: highRoller.save,
     ),
   );
 }
@@ -45,6 +50,8 @@ class PokerMindApp extends StatelessWidget {
     this.leaderboard,
     this.countingEffect = countingHaptics,
     this.blackjackSession,
+    this.highRollerBalance,
+    this.saveHighRoller,
   });
 
   final CountingProgressRepository? progressRepository;
@@ -56,6 +63,8 @@ class PokerMindApp extends StatelessWidget {
   final AccountService? accounts;
   final LeaderboardService? leaderboard;
   final BlackjackSession? blackjackSession;
+  final int? highRollerBalance;
+  final Future<void> Function(int)? saveHighRoller;
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +76,8 @@ class PokerMindApp extends StatelessWidget {
       builder: kIsWeb ? (context, child) => WebViewport(child: child!) : null,
       home: BlackjackScreen(
         session: blackjackSession,
+        highRollerBalance: highRollerBalance,
+        saveHighRoller: saveHighRoller,
         pokerBuilder: (_) => TrainingShell(
           repository: progressRepository,
           clock: clock,

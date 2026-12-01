@@ -53,7 +53,8 @@ void main() {
           BlackjackPulseKind.running => shoe.runningCount,
           BlackjackPulseKind.trueCount => shoe.trueCount.round(),
           BlackjackPulseKind.bustChance ||
-          BlackjackPulseKind.tenChance =>
+          BlackjackPulseKind.tenChance ||
+          BlackjackPulseKind.betSize =>
             throw StateError('Unexpected mid-hand question'),
         };
         expect(pulse.answer, expected);

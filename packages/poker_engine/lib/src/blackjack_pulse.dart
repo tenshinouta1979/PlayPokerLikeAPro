@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'blackjack.dart';
+import 'blackjack_bankroll.dart';
 import 'blackjack_odds.dart';
 
 enum BlackjackPulseKind {
@@ -11,12 +12,13 @@ enum BlackjackPulseKind {
   trueCount,
   bustChance,
   tenChance,
+  betSize,
 }
 
 final class BlackjackPulse {
   BlackjackPulse._(
       this.kind, this.answer, List<int> choices, BlackjackShoe shoe,
-      {this.playerTotal})
+      {this.playerTotal, this.scenarioCount})
       : choices = List.unmodifiable(choices),
         remainingDecks = shoe.remainingDecks,
         remainingCards = shoe.remaining,
@@ -29,6 +31,7 @@ final class BlackjackPulse {
   final int remainingCards;
   final int acesLeft;
   final int? playerTotal;
+  final int? scenarioCount;
 }
 
 typedef BlackjackPulseReward = ({
@@ -49,6 +52,7 @@ final class BlackjackPulseSession {
   int _streak = 0;
   BlackjackPulse? _pending;
   BlackjackPulseReward? _lastReward;
+  var _askCountNext = true;
 
   int get streak => _streak;
   int get multiplier => _streak >= 3 ? 2 : 1;
@@ -60,6 +64,26 @@ final class BlackjackPulseSession {
   BlackjackPulse? handCompleted(BlackjackShoe shoe) {
     if (!_isDue()) return null;
     return _pending = _question(shoe);
+  }
+
+  BlackjackPulse? bankrollHandCompleted(BlackjackSession game) {
+    if (game.bankroll < highRollerUnit || !_isDue()) return null;
+    if (_askCountNext && !game.willShuffle) {
+      final count = _question(game.shoe, trueCountOnly: true);
+      if (count != null) {
+        _askCountNext = false;
+        return _pending = count;
+      }
+    }
+    _askCountNext = true;
+    final count = _random.nextInt(7) - 1;
+    return _pending = BlackjackPulse._(
+      BlackjackPulseKind.betSize,
+      highRollerRamp(count.toDouble()),
+      highRollerBetUnits,
+      game.shoe,
+      scenarioCount: count,
+    );
   }
 
   BlackjackPulse? firstPlayerDecision(BlackjackSession game) {
@@ -94,20 +118,22 @@ final class BlackjackPulseSession {
     return true;
   }
 
-  BlackjackPulse? _question(BlackjackShoe shoe) {
+  BlackjackPulse? _question(BlackjackShoe shoe, {bool trueCountOnly = false}) {
     final seen = shoe.dealtCards;
     final left = shoe.remaining;
     final aces = shoe.deckCount * 4;
     final tens = shoe.deckCount * 16;
     final countLimit = min(shoe.deckCount * 20, min(seen, left));
-    final kinds = shoe.deckCount == 1
-        ? [
-            BlackjackPulseKind.acesPlayed,
-            BlackjackPulseKind.tensPlayed,
-            BlackjackPulseKind.tensLeft,
-            BlackjackPulseKind.running,
-          ]
-        : [BlackjackPulseKind.running, BlackjackPulseKind.trueCount];
+    final kinds = trueCountOnly
+        ? [BlackjackPulseKind.trueCount]
+        : shoe.deckCount == 1
+            ? [
+                BlackjackPulseKind.acesPlayed,
+                BlackjackPulseKind.tensPlayed,
+                BlackjackPulseKind.tensLeft,
+                BlackjackPulseKind.running,
+              ]
+            : [BlackjackPulseKind.running, BlackjackPulseKind.trueCount];
     kinds.shuffle(_random);
     for (final kind in kinds) {
       if (kind == BlackjackPulseKind.trueCount && left == 0) continue;
@@ -138,9 +164,9 @@ final class BlackjackPulseSession {
             (countLimit / shoe.remainingDecks).round(),
           ),
         BlackjackPulseKind.bustChance ||
-        BlackjackPulseKind.tenChance =>
-          throw StateError(
-              'Odds pulses are generated only at a player decision.'),
+        BlackjackPulseKind.tenChance ||
+        BlackjackPulseKind.betSize =>
+          throw StateError('Only count questions use these choices.'),
       };
       final possible = kind == BlackjackPulseKind.trueCount
           ? {

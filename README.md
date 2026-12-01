@@ -85,7 +85,7 @@ to visitors.
 - **Odds & Sharp Play** uses a separate four-deck shoe, bankroll, streak, and the same 75% cut and discard tray. Every 2–4 hands with a player decision, an Odds Pulse interrupts that hand’s first decision. Naturals that skip player actions do not advance the cadence. Play resumes at the same decision after answering.
 - Odds pulses ask about busting on a hit or drawing a ten-value card. Options are rounded to the nearest whole percent and at least five percentage points apart. Exact odds use only exposed cards and the public result of the dealer peek: on an ace upcard the unknown hole cannot be a ten, and on a ten upcard it cannot be an ace. The actual hole and shuffled draw order are never used.
 - The one-line coach grades each action against four-deck S17 basic strategy (double after split, no surrender) and the six hard-total deviations below. Apply an index only when its action is legal and it replaces the basic-strategy hit; for example, split eights still take priority when splitting is available. Use the shoe’s unrounded Hi-Lo true count. Each correct deviation adds $2 in virtual chips at settlement, separate from the hand result; correct mid-hand pulse bonuses also post at settlement.
-- High-Roller Bankroll Run is marked coming soon. **Poker** opens the existing drills, AI table, Daily, and leaderboard.
+- **Poker** opens the existing drills, AI table, Daily, and leaderboard.
 
 | Hard total | Dealer upcard | Do this at or above TC |
 |---|---|---|
@@ -95,6 +95,13 @@ to visitors.
 | 12 | 2 | Stand at +3 |
 | 10 | 10-value | Double at +4 |
 | 11 | Ace | Double at +1 |
+
+### High-Roller Bankroll Run
+
+- Play a separate four-deck shoe with the same 75% cut. Start at $1,000 in virtual chips; one unit is $10. The app saves the balance locally after wagers, settlement, bonuses, and reset. On reload you get a fresh shoe; any already placed but unsettled stakes are not refunded. The shoe and streak are session-only.
+- The wager ramp uses the unrounded true count of the shoe about to be played: **below +2 → 1 unit, +2 to below +3 → 2, +3 to below +4 → 4, +4 and up → 8 (the cap)**. A new shoe starts at zero. If the target is unaffordable, use the largest affordable step up to the target. An above-minimum wager at neutral or negative count gives a **Bad Bet** warning without blocking the deal.
+- Pre-bet pulses alternate between the real shoe’s true count (rounded as in Casino Floor) and a hypothetical bet-ramp question with **1× Min / 2× / 4× / Max (8×)**. At a cut, use a sizing question rather than ask for the old shoe’s count. Correct count answers earn the usual pulse reward; matching the ramp on the very next wager pays that reward a second time at settlement, regardless of the hand outcome.
+- A balance below $10 ends the run. Restart or reset to create a fresh $1,000 run.
 
 ## Chapter 1: Card counting
 

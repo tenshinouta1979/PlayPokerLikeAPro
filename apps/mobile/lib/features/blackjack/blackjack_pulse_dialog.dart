@@ -76,7 +76,13 @@ class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
     final signed =
         quiz.kind == BlackjackPulseKind.running ||
         quiz.kind == BlackjackPulseKind.trueCount;
-    String choiceLabel(int value) => odds
+    String choiceLabel(int value) => quiz.kind == BlackjackPulseKind.betSize
+        ? switch (value) {
+            1 => text.bjMinBet,
+            8 => text.bjMaxBet,
+            _ => text.bjBetUnits(value),
+          }
+        : odds
         ? text.bjApproxPercent(percent.format(value / 100))
         : '${signed && value > 0 ? '+' : ''}${numeric.format(value)}';
     final question = switch (quiz.kind) {
@@ -90,6 +96,10 @@ class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
       ),
       BlackjackPulseKind.bustChance => text.bjAskBust(quiz.playerTotal!),
       BlackjackPulseKind.tenChance => text.bjAskNextTen,
+      BlackjackPulseKind.betSize => text.bjAskBetSize(
+        (quiz.scenarioCount! > 0 ? '+' : '') +
+            numeric.format(quiz.scenarioCount),
+      ),
     };
     final feedback = reward == null
         ? null
