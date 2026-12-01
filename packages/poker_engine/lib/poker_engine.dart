@@ -19,3 +19,4 @@ export 'src/blackjack_odds.dart';
 export 'src/blackjack_pulse.dart';
 export 'src/blackjack_strategy.dart';
 export 'src/blackjack_run.dart';
+export 'src/blackjack_stats.dart';

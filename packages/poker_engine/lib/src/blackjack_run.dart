@@ -3,6 +3,7 @@ import 'dart:math';
 import 'blackjack.dart';
 import 'blackjack_bankroll.dart';
 import 'blackjack_pulse.dart';
+import 'blackjack_stats.dart';
 
 enum RunStop { rookie, casino, sharp, elite, rest, shop, event, boss }
 
@@ -26,11 +27,12 @@ typedef RunNode = ({int floor, int lane, RunStop stop});
 typedef _HandLog = ({int bet, List<BlackjackAction> actions, int bonus});
 
 final class BlackjackRun {
-  BlackjackRun(this.seed, {this.short = false});
+  BlackjackRun(this.seed, {this.short = false, this.statsId});
 
   static const startingChips = 50000;
   final int seed;
   final bool short;
+  final String? statsId;
   int chips = startingChips;
   int cleared = 0;
   int lane = 1;
@@ -43,6 +45,7 @@ final class BlackjackRun {
   final perks = <RunPerk>{};
   final _upgrades = <RunPerk>{};
   final _played = <_HandLog>[];
+  BlackjackMetrics metrics = BlackjackMetrics();
   int _tableChips = 0;
 
   int get floors => short ? 3 : 9;
@@ -191,6 +194,9 @@ final class BlackjackRun {
     }
     _played.add((bet: bet, actions: List.of(actions), bonus: bonus));
     chips = game.bankroll;
+    metrics.hands++;
+    metrics.net = chips - startingChips;
+    metrics.decision(BlackjackSkill.ramp, ramp);
     hands++;
     wagers++;
     if (ramp) correctWagers++;
@@ -269,11 +275,13 @@ final class BlackjackRun {
     _played.clear();
     ended = chips < highRollerUnit || cleared == floors;
     won = cleared == floors;
+    metrics.net = chips - startingChips;
   }
 
   Map<String, Object?> toJson() => {
         'seed': seed,
         'short': short,
+        'statsId': statsId,
         'chips': chips,
         'floor': cleared,
         'lane': lane,
@@ -290,6 +298,7 @@ final class BlackjackRun {
         'reward': reward,
         'ended': ended,
         'won': won,
+        'metrics': metrics.toJson(),
         'perks': perks.map((p) => p.name).toList(),
         'upgrades': _upgrades.map((p) => p.name).toList(),
         'played': [
@@ -299,7 +308,8 @@ final class BlackjackRun {
       };
 
   factory BlackjackRun.fromJson(Map<String, dynamic> json) {
-    final run = BlackjackRun(json['seed'] as int, short: json['short'] as bool)
+    final run = BlackjackRun(json['seed'] as int,
+        short: json['short'] as bool, statsId: json['statsId'] as String?)
       ..chips = json['chips'] as int
       ..cleared = json['floor'] as int
       ..lane = json['lane'] as int
@@ -315,6 +325,9 @@ final class BlackjackRun {
       ..reward = json['reward'] as bool
       ..ended = json['ended'] as bool
       ..won = json['won'] as bool;
+    if (json['metrics'] case final Map<String, dynamic> metrics) {
+      run.metrics = BlackjackMetrics.fromJson(metrics);
+    }
     if (json['active'] as bool)
       run.node = run.row(run.cleared).singleWhere((n) => n.lane == run.lane);
     run.perks.addAll(

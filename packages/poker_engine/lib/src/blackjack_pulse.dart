@@ -4,6 +4,8 @@ import 'blackjack.dart';
 import 'blackjack_bankroll.dart';
 import 'blackjack_odds.dart';
 
+const blackjackFastAnswer = Duration(seconds: 6);
+
 enum BlackjackPulseKind {
   acesPlayed,
   tensPlayed,
@@ -206,8 +208,7 @@ final class BlackjackPulseSession {
         : preserveStreak
             ? _streak
             : 0;
-    final speedBonus =
-        correct && elapsed <= const Duration(seconds: 6) ? 100 : 0;
+    final speedBonus = correct && elapsed <= blackjackFastAnswer ? 100 : 0;
     return _lastReward = (
       correct: correct,
       streak: streak,
