@@ -177,6 +177,8 @@ class TableCardMotion extends StatefulWidget {
     required this.origin,
     required this.interactive,
     required this.width,
+    this.faceDownOnArrival = false,
+    this.arrivalDelay = Duration.zero,
   });
 
   final Card? card;
@@ -185,6 +187,8 @@ class TableCardMotion extends StatefulWidget {
   final Offset origin;
   final bool interactive;
   final double width;
+  final bool faceDownOnArrival;
+  final Duration arrivalDelay;
 
   @override
   State<TableCardMotion> createState() => _TableCardMotionState();
@@ -194,7 +198,7 @@ class _TableCardMotionState extends State<TableCardMotion>
     with SingleTickerProviderStateMixin {
   late final _arrival = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 235),
+    duration: const Duration(milliseconds: 235) + widget.arrivalDelay,
   );
   bool _raised = false;
   bool _flipping = false;
@@ -264,8 +268,31 @@ class _TableCardMotionState extends State<TableCardMotion>
                       child: t < .5 ? back : child,
                     );
                   }
-                  final remaining =
-                      1 - Curves.easeOutCubic.transform(_arrival.value);
+                  final delay = widget.arrivalDelay.inMilliseconds;
+                  final progress =
+                      ((_arrival.value * (235 + delay) - delay) / 235).clamp(
+                        0.0,
+                        1.0,
+                      );
+                  if (widget.faceDownOnArrival && progress < 1) {
+                    final arrive = (progress / .68).clamp(0.0, 1.0);
+                    final moving = 1 - Curves.easeOutCubic.transform(arrive);
+                    final flip = ((progress - .68) / .32).clamp(0.0, 1.0);
+                    return Transform.translate(
+                      offset: widget.origin * moving,
+                      child: Transform.rotate(
+                        angle: -.42 * moving,
+                        child: Transform.scale(
+                          scaleX: math.max(
+                            .025,
+                            math.cos(flip * math.pi).abs(),
+                          ),
+                          child: flip < .5 ? back : child,
+                        ),
+                      ),
+                    );
+                  }
+                  final remaining = 1 - Curves.easeOutCubic.transform(progress);
                   return Transform.translate(
                     offset: widget.origin * remaining,
                     child: Transform.rotate(
