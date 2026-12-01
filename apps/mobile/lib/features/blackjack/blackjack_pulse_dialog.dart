@@ -15,10 +15,12 @@ class BlackjackPulseDialog extends StatefulWidget {
     super.key,
     required this.quiz,
     required this.onAnswer,
+    this.hint,
   });
 
   final BlackjackPulse quiz;
   final BlackjackPulseReward Function(int, Duration) onAnswer;
+  final String? hint;
 
   @override
   State<BlackjackPulseDialog> createState() => _BlackjackPulseDialogState();
@@ -161,6 +163,7 @@ class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
                             color: AppTheme.cardIvory,
                           ),
                         ),
+                        if (widget.hint case final hint?) Text(hint),
                         const SizedBox(height: 28),
                         Row(
                           spacing: 7,
