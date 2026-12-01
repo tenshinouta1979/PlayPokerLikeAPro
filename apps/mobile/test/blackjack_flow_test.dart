@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +11,96 @@ import 'package:poker_mind_pro/l10n/generated/app_localizations.dart';
 import 'package:poker_mind_pro/theme/app_theme.dart';
 
 void main() {
+  testWidgets(
+    'Sharp pulse resumes the same decision and pays a legal deviation',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final game = BlackjackSession(
+        shoe: BlackjackShoe(
+          deckCount: 4,
+          seed: 3,
+          openingCards: const [
+            Card(Suit.spades, Rank.five),
+            Card(Suit.spades, Rank.six),
+            Card(Suit.spades, Rank.four),
+            Card(Suit.spades, Rank.queen),
+            Card(Suit.spades, Rank.three),
+            Card(Suit.spades, Rank.nine),
+            Card(Suit.spades, Rank.ten),
+            Card(Suit.spades, Rank.seven),
+            Card(Suit.spades, Rank.king),
+          ],
+        ),
+      );
+      final seed = List.generate(
+        20,
+        (n) => n,
+      ).firstWhere((n) => Random(n).nextInt(3) == 0);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: BlackjackScreen(
+            sharpSession: game,
+            pulseSeed: seed,
+            pokerBuilder: (_) => const SizedBox.shrink(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1-Deck Rookie Table'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Odds & Sharp Play'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Basic strategy: Double instead.'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      final options = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(FilledButton),
+      );
+      expect(find.text('Odds Pulse'), findsOneWidget);
+      expect(options, findsNWidgets(4));
+      final odds = blackjackNextCardOdds(game)!;
+      final answer =
+          (100 *
+                  (find.textContaining('Bust chance').evaluate().isNotEmpty
+                      ? odds.bust
+                      : odds.tenValue) /
+                  odds.total)
+              .round();
+      final bankroll = game.bankroll;
+      final cards = game.playerHands;
+      final dealt = game.shoe.dealtCards;
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyH);
+      await tester.tap(find.textContaining('~$answer%'));
+      await tester.pumpAndSettle();
+      expect(find.text('Correct!'), findsOneWidget);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(game.phase, BlackjackPhase.player);
+      expect(game.shoe.dealtCards, dealt);
+      expect(game.playerHands, cards);
+      expect(game.bankroll, bankroll);
+      expect(find.text('You · 16'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.pump(const Duration(milliseconds: 215));
+      await tester.pumpAndSettle();
+      expect(find.text('Sharp play: Stand at TC ≥ 0 · +\$2'), findsOneWidget);
+      expect(find.text('Loss · -\$10'), findsOneWidget);
+      expect(game.bankroll, bankroll + 400);
+    },
+  );
+
   testWidgets(
     'pulse blocks the table, accepts a key and a tap, and awards chips',
     (tester) async {

@@ -69,11 +69,16 @@ class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
     final quiz = widget.quiz;
     final reward = _reward;
     final numeric = NumberFormat.decimalPattern(text.localeName);
+    final percent = NumberFormat.percentPattern(text.localeName);
+    final odds =
+        quiz.kind == BlackjackPulseKind.bustChance ||
+        quiz.kind == BlackjackPulseKind.tenChance;
     final signed =
         quiz.kind == BlackjackPulseKind.running ||
         quiz.kind == BlackjackPulseKind.trueCount;
-    String choiceLabel(int value) =>
-        '${signed && value > 0 ? '+' : ''}${numeric.format(value)}';
+    String choiceLabel(int value) => odds
+        ? text.bjApproxPercent(percent.format(value / 100))
+        : '${signed && value > 0 ? '+' : ''}${numeric.format(value)}';
     final question = switch (quiz.kind) {
       BlackjackPulseKind.acesPlayed => text.bjAskAces,
       BlackjackPulseKind.tensPlayed => text.bjAskTensPlayed,
@@ -83,6 +88,8 @@ class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
         NumberFormat('0.0', text.localeName).format(quiz.remainingDecks),
         quiz.remainingCards,
       ),
+      BlackjackPulseKind.bustChance => text.bjAskBust(quiz.playerTotal!),
+      BlackjackPulseKind.tenChance => text.bjAskNextTen,
     };
     final feedback = reward == null
         ? null
@@ -104,7 +111,7 @@ class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
         child: Focus(
           autofocus: true,
           child: AlertDialog(
-            title: Text(text.bjPulse),
+            title: Text(odds ? text.bjOddsPulse : text.bjPulse),
             content: SingleChildScrollView(
               child: SizedBox(
                 width: 320,

@@ -1,12 +1,22 @@
 import 'dart:math';
 
 import 'blackjack.dart';
+import 'blackjack_odds.dart';
 
-enum BlackjackPulseKind { acesPlayed, tensPlayed, tensLeft, running, trueCount }
+enum BlackjackPulseKind {
+  acesPlayed,
+  tensPlayed,
+  tensLeft,
+  running,
+  trueCount,
+  bustChance,
+  tenChance,
+}
 
 final class BlackjackPulse {
   BlackjackPulse._(
-      this.kind, this.answer, List<int> choices, BlackjackShoe shoe)
+      this.kind, this.answer, List<int> choices, BlackjackShoe shoe,
+      {this.playerTotal})
       : choices = List.unmodifiable(choices),
         remainingDecks = shoe.remainingDecks,
         remainingCards = shoe.remaining,
@@ -18,6 +28,7 @@ final class BlackjackPulse {
   final double remainingDecks;
   final int remainingCards;
   final int acesLeft;
+  final int? playerTotal;
 }
 
 typedef BlackjackPulseReward = ({
@@ -47,10 +58,40 @@ final class BlackjackPulseSession {
   void _schedule() => _handsUntilPulse = 2 + _random.nextInt(3);
 
   BlackjackPulse? handCompleted(BlackjackShoe shoe) {
-    if (_pending != null) throw StateError('Answer the pending pulse first.');
-    if (--_handsUntilPulse > 0) return null;
-    _schedule();
+    if (!_isDue()) return null;
     return _pending = _question(shoe);
+  }
+
+  BlackjackPulse? firstPlayerDecision(BlackjackSession game) {
+    final odds = blackjackNextCardOdds(game);
+    if (odds == null || !_isDue()) return null;
+    final (kind, favorable) =
+        odds.bust > 0 && (odds.tenValue == 0 || _random.nextBool())
+            ? (BlackjackPulseKind.bustChance, odds.bust)
+            : (BlackjackPulseKind.tenChance, odds.tenValue);
+    final answer = (100 * favorable / odds.total).round();
+    final nearby = [
+      for (final offset in [5, 10, 15])
+        for (final direction in [-1, 1])
+          if (answer + offset * direction >= 0 &&
+              answer + offset * direction <= 100)
+            answer + offset * direction,
+    ]..shuffle(_random);
+    final choices = [answer, ...nearby.take(3)]..shuffle(_random);
+    return _pending = BlackjackPulse._(
+      kind,
+      answer,
+      choices,
+      game.shoe,
+      playerTotal: blackjackValue(game.playerHands[game.activeHand]).total,
+    );
+  }
+
+  bool _isDue() {
+    if (_pending != null) throw StateError('Answer the pending pulse first.');
+    if (--_handsUntilPulse > 0) return false;
+    _schedule();
+    return true;
   }
 
   BlackjackPulse? _question(BlackjackShoe shoe) {
@@ -96,6 +137,10 @@ final class BlackjackPulseSession {
             -(countLimit / shoe.remainingDecks).round(),
             (countLimit / shoe.remainingDecks).round(),
           ),
+        BlackjackPulseKind.bustChance ||
+        BlackjackPulseKind.tenChance =>
+          throw StateError(
+              'Odds pulses are generated only at a player decision.'),
       };
       final possible = kind == BlackjackPulseKind.trueCount
           ? {

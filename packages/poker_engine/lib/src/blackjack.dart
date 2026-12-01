@@ -12,6 +12,9 @@ typedef BlackjackResult = ({BlackjackOutcome outcome, int wager, int paid});
 
 typedef BlackjackValue = ({int total, bool soft});
 
+int blackjackRankValue(Rank rank) =>
+    rank == Rank.ace ? 11 : min(rank.value, 10);
+
 BlackjackValue blackjackValue(Iterable<Card> cards) {
   var total = 0;
   var hasAce = false;
@@ -20,7 +23,7 @@ BlackjackValue blackjackValue(Iterable<Card> cards) {
       total++;
       hasAce = true;
     } else {
-      total += min(card.rank.value, 10);
+      total += blackjackRankValue(card.rank);
     }
   }
   final soft = hasAce && total + 10 <= 21;

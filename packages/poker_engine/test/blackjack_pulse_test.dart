@@ -52,6 +52,9 @@ void main() {
           BlackjackPulseKind.tensLeft => decks * 16 - shoe.tenValuesExposed,
           BlackjackPulseKind.running => shoe.runningCount,
           BlackjackPulseKind.trueCount => shoe.trueCount.round(),
+          BlackjackPulseKind.bustChance ||
+          BlackjackPulseKind.tenChance =>
+            throw StateError('Unexpected mid-hand question'),
         };
         expect(pulse.answer, expected);
         expect(pulse.choices.map((n) => n > 0 ? '+$n' : '$n').toSet(),
@@ -71,8 +74,12 @@ void main() {
       expect(
           kinds,
           decks == 1
-              ? ({...BlackjackPulseKind.values}
-                ..remove(BlackjackPulseKind.trueCount))
+              ? {
+                  BlackjackPulseKind.acesPlayed,
+                  BlackjackPulseKind.tensPlayed,
+                  BlackjackPulseKind.tensLeft,
+                  BlackjackPulseKind.running,
+                }
               : {BlackjackPulseKind.running, BlackjackPulseKind.trueCount});
     });
   }

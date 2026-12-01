@@ -73,7 +73,7 @@ to visitors.
 - The bots implement heuristics, not a solver. The EV coach returns codes and numeric data; the UI can translate the codes. Its static showdown model does not estimate opponents' future actions or fold equity.
 - Add translations next to `apps/mobile/lib/l10n/app_en.arb`. Flutter discovers supported locales during generation; add the corresponding localizations to the iOS Runner project so iOS advertises them. Keep screen copy in ARB files and app colors in `lib/theme/app_theme.dart`.
 
-## Blackjack: Rookie and Casino Floor
+## Blackjack: Rookie, Casino Floor, and Odds & Sharp Play
 
 - The app opens at the table. Choose a virtual chip bet and **Deal** (Enter), then **Hit** (H), **Stand** (S), **Double** (D), or **Split** (P). The local $1,000 practice bankroll has no hearts, account requirement, or ranking and resets on reload. Start a new bankroll if you cannot afford the $10 minimum.
 - The dealer stands on all 17s, including soft 17. A two-card blackjack pays 3:2, regular wins pay 1:1, and equal totals push unless only one side has a natural. No insurance or surrender.
@@ -82,7 +82,19 @@ to visitors.
 - Choose **4-Deck Casino Floor** between hands. Its four discard-tray segments each hold a deck’s worth of cards. The shoe resets between hands after 156 of 208 cards are dealt. Rookie and Casino Floor keep separate shoes, bankrolls, and streaks until reload.
 - Every 2–4 hands a Count Pulse pauses play. Tap a choice or press **1–4**; feedback closes automatically or with **Continue**. Rookie asks about played aces, played or remaining 10-value cards, and running count. Casino Floor asks for running or true count. Use exact remaining cards ÷ 52 for true count; round to the nearest integer, with halves away from zero.
 - A correct answer adds $1 in virtual bonus chips, doubled from the third consecutive correct answer; a correct answer within six seconds adds another $1. The HUD shows the last speed bonus and total pulse chip bonus, separate from the hand result. A miss resets the count streak; there are no hearts or answer deadlines.
-- Odds & Sharp Play and High-Roller Bankroll Run are marked coming soon. **Poker** opens the existing drills, AI table, Daily, and leaderboard.
+- **Odds & Sharp Play** uses a separate four-deck shoe, bankroll, streak, and the same 75% cut and discard tray. Every 2–4 hands with a player decision, an Odds Pulse interrupts that hand’s first decision. Naturals that skip player actions do not advance the cadence. Play resumes at the same decision after answering.
+- Odds pulses ask about busting on a hit or drawing a ten-value card. Options are rounded to the nearest whole percent and at least five percentage points apart. Exact odds use only exposed cards and the public result of the dealer peek: on an ace upcard the unknown hole cannot be a ten, and on a ten upcard it cannot be an ace. The actual hole and shuffled draw order are never used.
+- The one-line coach grades each action against four-deck S17 basic strategy (double after split, no surrender) and the six hard-total deviations below. Apply an index only when its action is legal and it replaces the basic-strategy hit; for example, split eights still take priority when splitting is available. Use the shoe’s unrounded Hi-Lo true count. Each correct deviation adds $2 in virtual chips at settlement, separate from the hand result; correct mid-hand pulse bonuses also post at settlement.
+- High-Roller Bankroll Run is marked coming soon. **Poker** opens the existing drills, AI table, Daily, and leaderboard.
+
+| Hard total | Dealer upcard | Do this at or above TC |
+|---|---|---|
+| 16 | 10-value | Stand at 0 |
+| 15 | 10-value | Stand at +4 |
+| 12 | 3 | Stand at +2 |
+| 12 | 2 | Stand at +3 |
+| 10 | 10-value | Double at +4 |
+| 11 | Ace | Double at +1 |
 
 ## Chapter 1: Card counting
 
