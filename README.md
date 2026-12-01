@@ -103,6 +103,11 @@ to visitors.
 - Pre-bet pulses alternate between the real shoe’s true count (rounded as in Casino Floor) and a hypothetical bet-ramp question with **1× Min / 2× / 4× / Max (8×)**. At a cut, use a sizing question rather than ask for the old shoe’s count. Correct count answers earn the usual pulse reward; matching the ramp on the very next wager pays that reward a second time at settlement, regardless of the hand outcome.
 - A balance below $10 ends the run. Restart or reset to create a fresh $1,000 run.
 
+### Blackjack sound and haptics
+
+- Open **Table feedback** (the speaker in the table ribbon) to toggle sound and haptics independently. Both are on by default; effects play at a moderate volume. Settings stay on this device. Browsers wait for a gameplay gesture before playing sounds and do not vibrate.
+- All Blackjack effects are original synthesized audio. The bundled mono WAV files are generated from scratch by [tool/generate_blackjack_sfx.py](tool/generate_blackjack_sfx.py); run it with Python 3 to regenerate them. No third-party recordings or sound libraries are used.
+
 ## Chapter 1: Card counting
 
 - Train starts with the 10-card stage. Both players start with two cards. On your turn, draw one and pick one of your three cards to discard. The opponent then draws and discards a randomly chosen card face up, keeping two cards hidden. Play until the draw pile runs out; only the latest discard is visible during play.
