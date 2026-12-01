@@ -10,7 +10,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import 'blackjack_table_art.dart';
 
-class BlackjackPulseDialog extends StatefulWidget {
+class BlackjackPulseDialog extends StatelessWidget {
   const BlackjackPulseDialog({
     super.key,
     required this.quiz,
@@ -23,55 +23,8 @@ class BlackjackPulseDialog extends StatefulWidget {
   final String? hint;
 
   @override
-  State<BlackjackPulseDialog> createState() => _BlackjackPulseDialogState();
-}
-
-class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
-  static const _keys = [
-    LogicalKeyboardKey.digit1,
-    LogicalKeyboardKey.digit2,
-    LogicalKeyboardKey.digit3,
-    LogicalKeyboardKey.digit4,
-  ];
-  static const _numpad = [
-    LogicalKeyboardKey.numpad1,
-    LogicalKeyboardKey.numpad2,
-    LogicalKeyboardKey.numpad3,
-    LogicalKeyboardKey.numpad4,
-  ];
-  final _elapsed = Stopwatch()..start();
-  int? _selected;
-  BlackjackPulseReward? _reward;
-  Timer? _continueTimer;
-
-  void _choose(int index) {
-    if (_selected != null) return;
-    _elapsed.stop();
-    final value = widget.quiz.choices[index];
-    final reward = widget.onAnswer(value, _elapsed.elapsed);
-    setState(() {
-      _selected = value;
-      _reward = reward;
-    });
-    _continueTimer = Timer(const Duration(milliseconds: 1400), _close);
-  }
-
-  void _close() {
-    _continueTimer?.cancel();
-    Navigator.of(context).pop();
-  }
-
-  @override
-  void dispose() {
-    _continueTimer?.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context);
-    final quiz = widget.quiz;
-    final reward = _reward;
     final numeric = NumberFormat.decimalPattern(text.localeName);
     final percent = NumberFormat.percentPattern(text.localeName);
     final odds =
@@ -105,13 +58,105 @@ class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
             numeric.format(quiz.scenarioCount),
       ),
     };
-    final feedback = reward == null
-        ? null
-        : quiz.kind == BlackjackPulseKind.acesPlayed && reward.correct
-        ? text.bjAcesCorrect(quiz.answer, quiz.acesLeft)
-        : reward.correct
-        ? text.bjCorrect
-        : text.bjIncorrect(choiceLabel(quiz.answer));
+    return TablePulseDialog(
+      title: odds ? text.bjOddsPulse : text.bjPulse,
+      question: question,
+      hint: hint,
+      choices: [
+        for (final choice in quiz.choices)
+          (
+            value: quiz.kind == BlackjackPulseKind.betSize
+                ? text.bjBetUnits(choice)
+                : choiceLabel(choice),
+            caption:
+                quiz.kind == BlackjackPulseKind.betSize &&
+                    (choice == 1 || choice == 8)
+                ? choiceLabel(choice)
+                : null,
+          ),
+      ],
+      correctIndex: quiz.choices.indexOf(quiz.answer),
+      onAnswer: (index, elapsed) {
+        final reward = onAnswer(quiz.choices[index], elapsed);
+        return quiz.kind == BlackjackPulseKind.acesPlayed && reward.correct
+            ? text.bjAcesCorrect(quiz.answer, quiz.acesLeft)
+            : reward.correct
+            ? text.bjCorrect
+            : text.bjIncorrect(choiceLabel(quiz.answer));
+      },
+    );
+  }
+}
+
+class TablePulseDialog extends StatefulWidget {
+  const TablePulseDialog({
+    super.key,
+    required this.title,
+    required this.question,
+    this.hint,
+    this.details,
+    required this.choices,
+    required this.correctIndex,
+    required this.onAnswer,
+  });
+
+  final String title;
+  final String question;
+  final String? hint;
+  final Widget? details;
+  final List<({String value, String? caption})> choices;
+  final int correctIndex;
+  final String Function(int, Duration) onAnswer;
+
+  @override
+  State<TablePulseDialog> createState() => _TablePulseDialogState();
+}
+
+class _TablePulseDialogState extends State<TablePulseDialog> {
+  static const _keys = [
+    LogicalKeyboardKey.digit1,
+    LogicalKeyboardKey.digit2,
+    LogicalKeyboardKey.digit3,
+    LogicalKeyboardKey.digit4,
+  ];
+  static const _numpad = [
+    LogicalKeyboardKey.numpad1,
+    LogicalKeyboardKey.numpad2,
+    LogicalKeyboardKey.numpad3,
+    LogicalKeyboardKey.numpad4,
+  ];
+  final _elapsed = Stopwatch()..start();
+  int? _selected;
+  String? _feedback;
+  Timer? _continueTimer;
+
+  void _choose(int index) {
+    if (_selected != null) return;
+    _elapsed.stop();
+    final feedback = widget.onAnswer(index, _elapsed.elapsed);
+    setState(() {
+      _selected = index;
+      _feedback = feedback;
+    });
+    _continueTimer = Timer(const Duration(milliseconds: 1400), _close);
+  }
+
+  void _close() {
+    _continueTimer?.cancel();
+    Navigator.of(context).pop();
+  }
+
+  @override
+  void dispose() {
+    _continueTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppLocalizations.of(context);
+    final numeric = NumberFormat.decimalPattern(text.localeName);
+    final feedback = _feedback;
     return PopScope(
       canPop: false,
       child: CallbackShortcuts(
@@ -146,7 +191,7 @@ class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
                               vertical: 7,
                             ),
                             child: Text(
-                              odds ? text.bjOddsPulse : text.bjPulse,
+                              widget.title,
                               style: AppTheme.display.copyWith(
                                 fontSize: 35,
                                 color: AppTheme.cardIvory,
@@ -156,7 +201,7 @@ class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
                         ),
                         const SizedBox(height: 24),
                         Text(
-                          question,
+                          widget.question,
                           textAlign: TextAlign.center,
                           style: AppTheme.display.copyWith(
                             fontSize: 24,
@@ -164,11 +209,16 @@ class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
                           ),
                         ),
                         if (widget.hint case final hint?) Text(hint),
+                        if (widget.details case final details?)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: details,
+                          ),
                         const SizedBox(height: 28),
                         Row(
                           spacing: 7,
                           children: [
-                            for (final (i, choice) in quiz.choices.indexed)
+                            for (final (i, choice) in widget.choices.indexed)
                               Expanded(
                                 child: TweenAnimationBuilder<double>(
                                   tween: Tween(
@@ -198,30 +248,24 @@ class _BlackjackPulseDialogState extends State<BlackjackPulseDialog> {
                                   child: _AnswerCard(
                                     label: text.bjChoice(
                                       i + 1,
-                                      choiceLabel(choice),
+                                      choice.caption == null
+                                          ? choice.value
+                                          : '${choice.value} · ${choice.caption}',
                                     ),
                                     keyHint: numeric.format(i + 1),
-                                    value:
-                                        quiz.kind == BlackjackPulseKind.betSize
-                                        ? text.bjBetUnits(choice)
-                                        : choiceLabel(choice),
-                                    caption:
-                                        quiz.kind ==
-                                                BlackjackPulseKind.betSize &&
-                                            (choice == 1 || choice == 8)
-                                        ? choiceLabel(choice)
-                                        : null,
-                                    onPressed: reward == null
+                                    value: choice.value,
+                                    caption: choice.caption,
+                                    onPressed: _selected == null
                                         ? () => _choose(i)
                                         : null,
-                                    result: reward == null
+                                    result: _selected == null
                                         ? null
-                                        : choice == quiz.answer
+                                        : i == widget.correctIndex
                                         ? AppTheme.positive
-                                        : choice == _selected
+                                        : i == _selected
                                         ? AppTheme.negative
                                         : null,
-                                    chosen: choice == _selected,
+                                    chosen: i == _selected,
                                   ),
                                 ),
                               ),

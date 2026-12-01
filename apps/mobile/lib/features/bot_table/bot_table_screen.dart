@@ -10,6 +10,7 @@ import '../blackjack/blackjack_feedback.dart';
 import '../blackjack/blackjack_table_art.dart';
 import 'bot_table_controller.dart';
 import 'bot_table_text.dart';
+import 'poker_pulse_dialog.dart';
 
 BotTableController _liveTable() =>
     BotTableController(botDelay: const Duration(milliseconds: 230));
@@ -22,6 +23,7 @@ class BotTableScreen extends StatefulWidget {
     this.initialFeel = defaultBlackjackFeel,
     this.saveFeel,
     this.trainingBuilder,
+    this.pulseSeed,
   });
 
   final BotTableController Function() createController;
@@ -29,6 +31,7 @@ class BotTableScreen extends StatefulWidget {
   final BlackjackFeel initialFeel;
   final Future<void> Function(BlackjackFeel)? saveFeel;
   final WidgetBuilder? trainingBuilder;
+  final int? pulseSeed;
 
   @override
   State<BotTableScreen> createState() => _BotTableScreenState();
@@ -40,6 +43,9 @@ class _BotTableScreenState extends State<BotTableScreen> {
   late final _controller = widget.createController()..addListener(_onTurn);
   late var _feel = widget.initialFeel;
   final _focus = FocusNode();
+  late final _pulses = engine.PokerPulseSession(seed: widget.pulseSeed);
+  bool _pulseOpen = false;
+  bool _fastPulse = false;
   bool _showHud = false;
   bool _sizing = false;
   late engine.BotTableView _last;
@@ -91,6 +97,50 @@ class _BotTableScreenState extends State<BotTableScreen> {
     _last = view;
   }
 
+  void _maybePulse() {
+    if (_pulseOpen || !_controller.ready) {
+      return;
+    }
+    final pulse = _pulses.atDecision(_controller.view);
+    if (pulse == null) return;
+    _pulseOpen = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showPulse(pulse);
+    });
+  }
+
+  Future<void> _showPulse(engine.PokerPulse pulse) async {
+    _sound(BlackjackCue.pulseOpen);
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: AppTheme.pulseShade,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      builder: (_) => PokerPulseDialog(
+        pulse: pulse,
+        spot: _controller.view,
+        onAnswer: (choice, elapsed) {
+          widget.feedback?.activate();
+          _buzz(BlackjackBuzz.selection);
+          final reward = _pulses.answer(choice, elapsed);
+          _sound(reward.correct ? BlackjackCue.correct : BlackjackCue.wrong);
+          if (reward.correct) {
+            _controller.session.awardHeroBonus(reward.chips);
+            _buzz(BlackjackBuzz.medium);
+            if (reward.streak > 1) _sound(BlackjackCue.streakUp);
+          }
+          setState(() => _fastPulse = reward.fast);
+          return reward;
+        },
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _pulseOpen = false);
+    _focus.requestFocus();
+  }
+
   Future<void> _setting(_Setting setting) async {
     widget.feedback?.activate();
     if (setting == _Setting.hud) {
@@ -112,7 +162,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
   }
 
   void _play(engine.PlayerAction action) {
-    if (!_controller.ready) return;
+    if (_pulseOpen || !_controller.ready) return;
     widget.feedback?.activate();
     if (action.type == engine.ActionType.fold) _sound(BlackjackCue.discard);
     _focus.requestFocus();
@@ -121,7 +171,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
   }
 
   void _checkCall() {
-    if (!_controller.ready) return;
+    if (_pulseOpen || !_controller.ready) return;
     final legal = _controller.view.legal!;
     _play(
       legal.canCheck
@@ -131,7 +181,9 @@ class _BotTableScreenState extends State<BotTableScreen> {
   }
 
   void _raise() {
-    if (!_controller.ready || _controller.view.legal?.aggression == null) {
+    if (_pulseOpen ||
+        !_controller.ready ||
+        _controller.view.legal?.aggression == null) {
       return;
     }
     widget.feedback?.activate();
@@ -156,7 +208,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
       : view.targetForPotFraction([.33, .75, 1.0][index]);
 
   void _next({bool rebuy = false}) {
-    if (!_controller.view.complete) return;
+    if (_pulseOpen || !_controller.view.complete) return;
     final session = _controller.session;
     if (!session.canDeal && !session.canRebuy) return;
     widget.feedback?.activate();
@@ -183,7 +235,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
           LogicalKeyboardKey.escape,
           includeRepeats: false,
         ): () {
-          if (_sizing) setState(() => _sizing = false);
+          if (_sizing && !_pulseOpen) setState(() => _sizing = false);
         },
         const SingleActivator(
           LogicalKeyboardKey.digit1,
@@ -224,6 +276,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
               if (widget.trainingBuilder case final training?)
                 TextButton(
                   onPressed: () async {
+                    if (_pulseOpen) return;
                     await Navigator.of(
                       context,
                     ).push<void>(MaterialPageRoute(builder: training));
@@ -233,7 +286,9 @@ class _BotTableScreenState extends State<BotTableScreen> {
                 ),
               if (root)
                 TextButton(
-                  onPressed: () => Navigator.pop(context, _feel),
+                  onPressed: () {
+                    if (!_pulseOpen) Navigator.pop(context, _feel);
+                  },
                   child: Text(t.pokerBlackjack),
                 ),
             ],
@@ -244,6 +299,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
               child: ListenableBuilder(
                 listenable: _controller,
                 builder: (context, _) {
+                  if (ModalRoute.isCurrentOf(context) != false) _maybePulse();
                   final view = _controller.view;
                   final toCall = view.heroTurn ? view.legal!.toCall : null;
                   final heroActionLabel = switch (toCall) {
@@ -258,51 +314,79 @@ class _BotTableScreenState extends State<BotTableScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: BannerPlate(
                           fill: AppTheme.tableWood,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                t.botHand(view.number),
-                                style: AppTheme.display,
-                              ),
-                              Text(
-                                t.botBlinds(
-                                  engine.BotTableSession.smallBlind,
-                                  engine.BotTableSession.bigBlind,
-                                ),
-                              ),
-                              PopupMenuButton<_Setting>(
-                                tooltip: t.pokerTableSettings,
-                                icon: Icon(
-                                  _feel.sound
-                                      ? Icons.volume_up
-                                      : Icons.volume_off,
-                                  size: 19,
-                                ),
-                                onSelected: _setting,
-                                itemBuilder: (_) => [
-                                  CheckedPopupMenuItem(
-                                    value: _Setting.sound,
-                                    checked: _feel.sound,
-                                    child: Text(
-                                      _feel.sound ? t.bjSoundOn : t.bjSoundOff,
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceAround,
+                                children: [
+                                  Text(
+                                    t.botHand(view.number),
+                                    style: AppTheme.display,
+                                  ),
+                                  Text(
+                                    t.botBlinds(
+                                      engine.BotTableSession.smallBlind,
+                                      engine.BotTableSession.bigBlind,
                                     ),
                                   ),
-                                  CheckedPopupMenuItem(
-                                    value: _Setting.haptics,
-                                    checked: _feel.haptics,
-                                    child: Text(
-                                      _feel.haptics
-                                          ? t.bjHapticsOn
-                                          : t.bjHapticsOff,
+                                  PopupMenuButton<_Setting>(
+                                    enabled: !_pulseOpen,
+                                    tooltip: t.pokerTableSettings,
+                                    icon: Icon(
+                                      _feel.sound
+                                          ? Icons.volume_up
+                                          : Icons.volume_off,
+                                      size: 19,
                                     ),
-                                  ),
-                                  CheckedPopupMenuItem(
-                                    value: _Setting.hud,
-                                    checked: _showHud,
-                                    child: Text(t.pokerHud),
+                                    onSelected: _setting,
+                                    itemBuilder: (_) => [
+                                      CheckedPopupMenuItem(
+                                        value: _Setting.sound,
+                                        checked: _feel.sound,
+                                        child: Text(
+                                          _feel.sound
+                                              ? t.bjSoundOn
+                                              : t.bjSoundOff,
+                                        ),
+                                      ),
+                                      CheckedPopupMenuItem(
+                                        value: _Setting.haptics,
+                                        checked: _feel.haptics,
+                                        child: Text(
+                                          _feel.haptics
+                                              ? t.bjHapticsOn
+                                              : t.bjHapticsOff,
+                                        ),
+                                      ),
+                                      CheckedPopupMenuItem(
+                                        value: _Setting.hud,
+                                        checked: _showHud,
+                                        child: Text(t.pokerHud),
+                                      ),
+                                    ],
                                   ),
                                 ],
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 5),
+                                child: Wrap(
+                                  spacing: 12,
+                                  alignment: WrapAlignment.center,
+                                  children: [
+                                    Text(t.pokerPulseStreak(_pulses.streak)),
+                                    Text(
+                                      t.pokerPulseChips(
+                                        chips(t, _pulses.bonus),
+                                      ),
+                                    ),
+                                    if (_fastPulse)
+                                      Text(
+                                        t.pokerPulseFast(engine.pokerFastBonus),
+                                      ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -379,7 +463,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
     }
     if (_controller.failed) return _button(t.botTryAgain, _controller.advance);
     final legal = view.legal;
-    final ready = _controller.ready;
+    final ready = !_pulseOpen && _controller.ready;
     if (_sizing && ready && legal?.aggression != null) {
       final labels = [
         t.botPotShortcut(33),
