@@ -16,10 +16,12 @@ class GameTitleScreen extends StatefulWidget {
   const GameTitleScreen({
     super.key,
     required this.onSelect,
+    this.onLanguage,
     this.requestTermination = requestGameTermination,
   });
 
   final Future<void> Function(BuildContext, TitleGame) onSelect;
+  final ValueChanged<String>? onLanguage;
   final Future<bool> Function() requestTermination;
 
   @override
@@ -276,18 +278,40 @@ class _GameTitleScreenState extends State<GameTitleScreen> {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppTheme.cardPaper,
-                              side: const BorderSide(color: AppTheme.cardBrass),
-                              shape: const BeveledRectangleBorder(
-                                borderRadius: BorderRadius.all(
-                                  Radius.circular(7),
+                          Wrap(
+                            spacing: 10,
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (widget.onLanguage case final change?)
+                                TextButton(
+                                  onPressed: () => change(
+                                    t.localeName == 'ko' ? 'en' : 'ko',
+                                  ),
+                                  child: Semantics(
+                                    label: t.titleLanguage,
+                                    excludeSemantics: true,
+                                    child: Text(
+                                      t.localeName == 'ko' ? 'English' : '한국어',
+                                    ),
+                                  ),
                                 ),
+                              OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppTheme.cardPaper,
+                                  side: const BorderSide(
+                                    color: AppTheme.cardBrass,
+                                  ),
+                                  shape: const BeveledRectangleBorder(
+                                    borderRadius: BorderRadius.all(
+                                      Radius.circular(7),
+                                    ),
+                                  ),
+                                ),
+                                onPressed: _exit,
+                                child: Text(t.titleExit),
                               ),
-                            ),
-                            onPressed: _exit,
-                            child: Text(t.titleExit),
+                            ],
                           ),
                         ],
                       ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Card;
 import 'package:poker_engine/poker_engine.dart';
 
 import '../../l10n/generated/app_localizations.dart';
@@ -6,6 +6,66 @@ import '../../theme/app_theme.dart';
 import '../blackjack/blackjack_table_art.dart';
 import '../ranges/range_grid.dart';
 import 'bot_table_text.dart';
+
+String _tierLabel(AppLocalizations t, StartingHandTier tier) => switch (tier) {
+  StartingHandTier.premium => t.coachTierPremium,
+  StartingHandTier.strong => t.coachTierStrong,
+  StartingHandTier.playable => t.coachTierPlayable,
+  StartingHandTier.trap => t.coachTierTrap,
+  StartingHandTier.trash => t.coachTierTrash,
+};
+
+Color _tierColor(StartingHandTier tier) => switch (tier) {
+  StartingHandTier.premium => AppTheme.gold,
+  StartingHandTier.strong => AppTheme.positive,
+  StartingHandTier.playable => const Color(0xff9fc5ff),
+  StartingHandTier.trap => const Color(0xfff5ae75),
+  StartingHandTier.trash => AppTheme.cardPaper,
+};
+
+Widget _tierBadge(AppLocalizations t, StartingHandTier tier) {
+  final color = _tierColor(tier);
+  return DecoratedBox(
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .14),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      child: Text(
+        _tierLabel(t, tier),
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    ),
+  );
+}
+
+String _cardLabel(Card card) {
+  const suits = ['♠', '♥', '♦', '♣'];
+  return '${card.rank == Rank.ten ? '10' : card.rank.symbol}${suits[card.suit.index]}';
+}
+
+String _identity(AppLocalizations t, HandSummaryTag tag) => switch (tag) {
+  HandSummaryTag.pair => t.coachIdentityPair,
+  HandSummaryTag.highCards => t.coachIdentityHigh,
+  HandSummaryTag.aceSameSuit => t.coachIdentitySuitedAce,
+  HandSummaryTag.neighborsSameSuit => t.coachIdentityConnector,
+  HandSummaryTag.weakerSideCard => t.coachIdentityTrap,
+  HandSummaryTag.needsHelp => t.coachIdentityWeak,
+};
+
+String _nextTip(AppLocalizations t, NextStepTip tip) => switch (tip) {
+  NextStepTip.pair => t.coachTipPair,
+  NextStepTip.bigPair => t.coachTipBigPair,
+  NextStepTip.suitedAce => t.coachTipSuitedAce,
+  NextStepTip.suitedConnector => t.coachTipConnector,
+  NextStepTip.highCards => t.coachTipHigh,
+  NextStepTip.weakHand => t.coachTipWeak,
+};
 
 String beginnerStrengthText(AppLocalizations t, BeginnerStrength strength) {
   final made = switch (strength.made) {
@@ -74,9 +134,19 @@ class BeginnerFeedback extends StatelessWidget {
 
   String _reason(AppLocalizations t, BeginnerDecision decision) =>
       switch (decision.reason) {
-        BeginnerReason.openRange => t.pokerBeginnerReasonOpen,
-        BeginnerReason.facingOpen => t.pokerBeginnerReasonFacing,
-        BeginnerReason.facingReraise => t.pokerBeginnerReasonReraise,
+        BeginnerReason.preflop =>
+          switch (decision.preflop!.feedback.actionReason) {
+            PreflopReason.openStrong => t.coachReasonOpenStrong,
+            PreflopReason.openPlayable => t.coachReasonOpenPlayable,
+            PreflopReason.raiseAgain => t.coachReasonRaiseAgain,
+            PreflopReason.callStrong => t.coachReasonCallStrong,
+            PreflopReason.callPair => t.coachReasonCallPair,
+            PreflopReason.foldAfterRaise => t.coachReasonFoldAfterRaise,
+            PreflopReason.foldTrap => t.coachReasonFoldTrap,
+            PreflopReason.foldWeak => t.coachReasonFoldWeak,
+            PreflopReason.checkFree => t.coachReasonCheck,
+            PreflopReason.callNoRaise => t.coachReasonCallNoRaise,
+          },
         BeginnerReason.freeCheck => t.pokerBeginnerReasonCheck,
         BeginnerReason.modeledEv =>
           decision.grade == BeginnerGrade.good
@@ -111,7 +181,7 @@ class BeginnerFeedback extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 5),
       child: SizedBox(
-        height: 116,
+        height: 152,
         child: BannerPlate(
           fill: AppTheme.tableShadow,
           child: Padding(
@@ -135,81 +205,25 @@ class BeginnerFeedback extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (latest == null)
-                  Text(
-                    t.pokerBeginnerCoachEmpty,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppTheme.cardPaper,
-                      fontSize: 13,
-                    ),
-                  )
-                else
-                  Semantics(
-                    liveRegion: true,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 2,
-                      children: [
-                        Row(
-                          spacing: 8,
-                          children: [
-                            _gradeBadge(t, latest),
-                            Flexible(
-                              child: Text(
-                                t.pokerBeginnerBestAction(
-                                  _betterAction(t, latest.decision),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTheme.display.copyWith(
-                                  color: AppTheme.cardIvory,
-                                  fontSize: 15,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          _reason(t, latest.decision),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppTheme.cardIvory,
-                            fontSize: 13,
-                            height: 1.1,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 Expanded(
-                  child: ListView.builder(
+                  child: ListView(
                     key: ValueKey(('coach-history', hand, decisions.length)),
                     primary: false,
                     padding: EdgeInsets.zero,
-                    itemCount: decisions.isEmpty ? 0 : decisions.length - 1,
-                    itemBuilder: (_, index) {
-                      final entry = decisions[decisions.length - index - 2];
-                      final line = t.pokerBeginnerEarlierDecision(
-                        _label(t, entry),
-                        _betterAction(t, entry.decision),
-                        _reason(t, entry.decision),
-                      );
-                      return Tooltip(
-                        message: line,
-                        child: Text(
-                          line,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                    children: [
+                      if (latest == null)
+                        Text(
+                          t.pokerBeginnerCoachEmpty,
                           style: const TextStyle(
                             color: AppTheme.cardPaper,
-                            fontSize: 12,
+                            fontSize: 13,
                           ),
-                        ),
-                      );
-                    },
+                        )
+                      else
+                        _latest(t, latest),
+                      for (final entry in decisions.reversed.skip(1))
+                        _earlier(t, entry),
+                    ],
                   ),
                 ),
                 if (tally != null)
@@ -233,6 +247,99 @@ class BeginnerFeedback extends StatelessWidget {
     );
   }
 
+  Widget _latest(AppLocalizations t, StreetDecision entry) {
+    final decision = entry.decision;
+    final coaching = decision.preflop;
+    final action = _betterAction(t, decision);
+    final reason = _reason(t, decision);
+    return Semantics(
+      liveRegion: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 3,
+        children: [
+          if (coaching == null)
+            Row(
+              spacing: 7,
+              children: [
+                _gradeBadge(t, entry),
+                Flexible(
+                  child: Text(
+                    t.pokerBeginnerBestAction(action),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.display.copyWith(
+                      color: AppTheme.cardIvory,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else
+            Wrap(
+              spacing: 7,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [_gradeBadge(t, entry), _tierBadge(t, coaching.tier)],
+            ),
+          if (coaching == null)
+            Text(
+              reason,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppTheme.cardIvory, fontSize: 13),
+            )
+          else ...[
+            _section(
+              t.coachYourHand,
+              '${_cardLabel(coaching.holeCards.$1)} ${_cardLabel(coaching.holeCards.$2)} — ${_identity(t, coaching.feedback.handSummary)}',
+            ),
+            _section(t.coachWhatToDo, t.coachActionAndReason(action, reason)),
+            _section(t.coachNext, _nextTip(t, coaching.feedback.nextStepTip)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _section(String label, String body) => Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(
+          text: '$label  ',
+          style: const TextStyle(
+            color: AppTheme.gold,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        TextSpan(text: body),
+      ],
+    ),
+    style: const TextStyle(
+      color: AppTheme.cardIvory,
+      fontSize: 13,
+      height: 1.15,
+    ),
+  );
+
+  Widget _earlier(AppLocalizations t, StreetDecision entry) {
+    final line = t.pokerBeginnerEarlierDecision(
+      _label(t, entry),
+      _betterAction(t, entry.decision),
+      _reason(t, entry.decision),
+    );
+    return Tooltip(
+      message: line,
+      child: Text(
+        line,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: AppTheme.cardPaper, fontSize: 12),
+      ),
+    );
+  }
+
   Widget _gradeBadge(AppLocalizations t, StreetDecision entry) {
     final (_, icon, color) = _badge(t, entry.decision.grade);
     return DecoratedBox(
@@ -243,6 +350,7 @@ class BeginnerFeedback extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           spacing: 3,
           children: [
             Icon(icon, color: color, size: 14),
@@ -261,27 +369,12 @@ class BeginnerFeedback extends StatelessWidget {
   }
 }
 
-class BeginnerChartDialog extends StatefulWidget {
-  const BeginnerChartDialog({super.key, required this.position});
-
-  final TablePosition position;
-
-  @override
-  State<BeginnerChartDialog> createState() => _BeginnerChartDialogState();
-}
-
-class _BeginnerChartDialogState extends State<BeginnerChartDialog> {
-  late var _position = widget.position;
-  var _chart = BeginnerChart.open;
+class BeginnerChartDialog extends StatelessWidget {
+  const BeginnerChartDialog({super.key});
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final chartLabels = {
-      BeginnerChart.open: t.pokerBeginnerOpen,
-      BeginnerChart.call: t.pokerBeginnerChartCall,
-      BeginnerChart.threeBet: t.pokerBeginnerThreeBet,
-    };
     return Dialog(
       backgroundColor: AppTheme.tableShadow,
       insetPadding: const EdgeInsets.all(12),
@@ -291,41 +384,29 @@ class _BeginnerChartDialogState extends State<BeginnerChartDialog> {
           padding: const EdgeInsets.all(12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            spacing: 6,
+            spacing: 8,
             children: [
               Text(
                 t.pokerBeginnerChart,
                 style: AppTheme.display.copyWith(fontSize: 23),
               ),
               Wrap(
-                spacing: 12,
+                spacing: 6,
+                runSpacing: 4,
                 alignment: WrapAlignment.center,
                 children: [
-                  DropdownButton<TablePosition>(
-                    value: _position,
-                    items: [
-                      for (final position in TablePosition.values)
-                        DropdownMenuItem(
-                          value: position,
-                          child: Text(positionName(t, position)),
-                        ),
-                    ],
-                    onChanged: (value) => setState(() => _position = value!),
-                  ),
-                  DropdownButton<BeginnerChart>(
-                    value: _chart,
-                    items: [
-                      for (final entry in chartLabels.entries)
-                        DropdownMenuItem(
-                          value: entry.key,
-                          child: Text(entry.value),
-                        ),
-                    ],
-                    onChanged: (value) => setState(() => _chart = value!),
-                  ),
+                  for (final tier in StartingHandTier.values)
+                    _tierBadge(t, tier),
                 ],
               ),
-              RangeGrid(selected: PokerBeginner.chart(_position, _chart).cells),
+              RangeGrid(
+                selected: const {},
+                cellAccent: (cell) {
+                  final tier =
+                      startingHands[HandRange.notationForCell(cell)]!.$1;
+                  return (_tierColor(tier), _tierLabel(t, tier));
+                },
+              ),
               Text(t.pokerBeginnerChartLegend, textAlign: TextAlign.center),
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),

@@ -210,12 +210,10 @@ class _BotTableScreenState extends State<BotTableScreen> {
         ModalRoute.isCurrentOf(context) != true) {
       return;
     }
-    final view = _controller.view;
-    final position = view.seats.first.position ?? engine.TablePosition.button;
     _chartOpen = true;
     await showDialog<void>(
       context: context,
-      builder: (_) => BeginnerChartDialog(position: position),
+      builder: (_) => const BeginnerChartDialog(),
     );
     if (!mounted) return;
     _chartOpen = false;

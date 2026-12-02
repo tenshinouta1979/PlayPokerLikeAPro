@@ -15,11 +15,13 @@ class RangeGrid extends StatefulWidget {
     required this.selected,
     this.onPaint,
     this.review,
+    this.cellAccent,
   });
 
   final Set<int> selected;
   final void Function(Set<int> cells, bool select)? onPaint;
   final RangeReview? review;
+  final (Color, String) Function(int cell)? cellAccent;
 
   @override
   State<RangeGrid> createState() => _RangeGridState();
@@ -127,38 +129,46 @@ class _RangeGridState extends State<RangeGrid> {
   Widget _tile(AppLocalizations text, int cell, bool editable) {
     final label = HandRange.notationForCell(cell);
     final mark = _mark(cell);
-    final (fill, outline, foreground, status) = switch (mark) {
-      _Mark.neutral => (
-        AppTheme.surface,
-        AppTheme.background,
-        Colors.white,
-        null,
-      ),
-      _Mark.selected => (
-        AppTheme.gold,
-        AppTheme.background,
-        AppTheme.background,
-        null,
-      ),
-      _Mark.matched => (
-        AppTheme.positive,
-        AppTheme.background,
-        AppTheme.background,
-        text.rangeMatched,
-      ),
-      _Mark.missed => (
-        AppTheme.background,
-        AppTheme.positive,
-        Colors.white,
-        text.rangeMissed,
-      ),
-      _Mark.extra => (
-        AppTheme.negative,
-        AppTheme.background,
-        AppTheme.background,
-        text.rangeExtra,
-      ),
-    };
+    final accent = widget.cellAccent?.call(cell);
+    final (fill, outline, foreground, status) = accent != null
+        ? (
+            Color.alphaBlend(accent.$1.withValues(alpha: .2), AppTheme.surface),
+            AppTheme.background,
+            accent.$1,
+            accent.$2,
+          )
+        : switch (mark) {
+            _Mark.neutral => (
+              AppTheme.surface,
+              AppTheme.background,
+              Colors.white,
+              null,
+            ),
+            _Mark.selected => (
+              AppTheme.gold,
+              AppTheme.background,
+              AppTheme.background,
+              null,
+            ),
+            _Mark.matched => (
+              AppTheme.positive,
+              AppTheme.background,
+              AppTheme.background,
+              text.rangeMatched,
+            ),
+            _Mark.missed => (
+              AppTheme.background,
+              AppTheme.positive,
+              Colors.white,
+              text.rangeMissed,
+            ),
+            _Mark.extra => (
+              AppTheme.negative,
+              AppTheme.background,
+              AppTheme.background,
+              text.rangeExtra,
+            ),
+          };
     return Semantics(
       label: status == null ? label : text.rangeCellStatus(label, status),
       button: editable,

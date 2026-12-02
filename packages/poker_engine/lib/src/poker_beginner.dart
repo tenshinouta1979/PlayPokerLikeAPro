@@ -2,23 +2,15 @@ import 'dart:math';
 
 import 'bot_table.dart';
 import 'cards.dart';
+import 'coaching_engine.dart';
 import 'hand_evaluator.dart';
-import 'hand_range.dart';
 import 'holdem.dart';
 import 'odds.dart';
 import 'poker_decision_model.dart';
 
 enum BeginnerGrade { good, okay, mistake }
 
-enum BeginnerChart { open, call, threeBet }
-
-enum BeginnerReason {
-  openRange,
-  facingOpen,
-  facingReraise,
-  freeCheck,
-  modeledEv
-}
+enum BeginnerReason { preflop, freeCheck, modeledEv }
 
 enum BeginnerDraw { flush, straight }
 
@@ -29,6 +21,7 @@ typedef BeginnerDecision = ({
   int? betterTo,
   BeginnerReason reason,
   double? evGap,
+  PreflopCoaching? preflop,
 });
 
 abstract final class PokerBeginner {
@@ -36,77 +29,8 @@ abstract final class PokerBeginner {
   static const target = 70;
   static const closeEvPotFraction = .05;
 
-  static final _charts = {
-    TablePosition.underTheGun: _ranges(
-        '77+, A9s+, KTs+, QTs+, JTs, T9s, AJo+, KQo',
-        '88+, AQs+, KQs, AQo+',
-        'QQ+, AKs, AKo'),
-    TablePosition.hijack: _ranges(
-        '66+, A8s+, KTs+, QTs+, J9s+, T9s, 98s, ATo+, KJo+, QJo',
-        '77+, AJs+, KQs, QJs, AQo+',
-        'QQ+, AKs, AKo'),
-    TablePosition.cutoff: _ranges(
-        '44+, A2s+, K8s+, Q9s+, J9s+, T8s+, 98s, 87s, 76s, A9o+, KTo+, QTo+, JTo',
-        '66+, ATs+, KJs+, QJs, JTs, T9s, AJo+, KQo',
-        'JJ+, AQs+, A5s, AKo'),
-    TablePosition.button: _ranges(
-        '22+, A2s+, K6s+, Q8s+, J8s+, T8s+, 98s, 87s, 76s, A8o+, KTo+, QTo+, JTo',
-        '55+, A9s+, KTs+, QTs+, JTs, T9s, 98s, ATo+, KJo+, QJo',
-        'TT+, AJs+, KQs, A5s, AQo+'),
-    TablePosition.smallBlind: _ranges(
-        '22+, A2s+, K8s+, Q9s+, J9s+, T8s+, 98s, 87s, 76s, A8o+, KTo+, QTo+, JTo',
-        '88+, AJs+, KQs, AQo+',
-        'TT+, AJs+, KQs, A5s, A4s, AQo+'),
-    TablePosition.bigBlind: _ranges(
-        '22+, A2s+, K8s+, Q9s+, J9s+, T8s+, 98s, 87s, A8o+, KTo+, QTo+, JTo',
-        '22+, A2s+, K7s+, Q9s+, J9s+, T8s+, 98s, 87s, 76s, A9o+, KTo+, QTo+, JTo',
-        'TT+, AJs+, KQs, A5s, AQo+'),
-  };
-  static final _reraise = HandRange.parse('QQ+, AKs, AKo');
-  static final _premium = HandRange.parse('KK+');
-
-  static Map<BeginnerChart, HandRange> _ranges(
-          String open, String call, String threeBet) =>
-      {
-        BeginnerChart.open: HandRange.parse(open),
-        BeginnerChart.call: HandRange.parse(call),
-        BeginnerChart.threeBet: HandRange.parse(threeBet),
-      };
-
-  static HandRange chart(TablePosition position, BeginnerChart mode) {
-    final ranges = _charts[position]!;
-    final range = ranges[mode]!;
-    if (mode != BeginnerChart.call) return range;
-    return HandRange.fromCells(
-        range.cells.difference(ranges[BeginnerChart.threeBet]!.cells));
-  }
-
   static bool _aggressive(ActionType? type) =>
       type == ActionType.bet || type == ActionType.raise;
-
-  static ActionType preflopAction({
-    required TablePosition position,
-    required List<Card> hole,
-    required int raises,
-    required bool canCheck,
-    required bool canRaise,
-  }) {
-    final [a, b] = hole;
-    if (raises == 0) {
-      if (canRaise && chart(position, BeginnerChart.open).contains(a, b)) {
-        return ActionType.raise;
-      }
-      return canCheck ? ActionType.check : ActionType.fold;
-    }
-    if (canCheck) return ActionType.check;
-    final raise =
-        raises == 1 ? chart(position, BeginnerChart.threeBet) : _premium;
-    if (raise.contains(a, b)) {
-      return canRaise ? ActionType.raise : ActionType.call;
-    }
-    final call = raises == 1 ? chart(position, BeginnerChart.call) : _reraise;
-    return call.contains(a, b) ? ActionType.call : ActionType.fold;
-  }
 
   static BeginnerDecision grade(
       BotTableView view, PlayerAction action, HeroAnalysis analysis) {
@@ -115,33 +39,39 @@ abstract final class PokerBeginner {
     final hand = hero.hand!;
     final legal = view.legal!;
     if (view.street == BettingStreet.preflop) {
-      final raises =
-          view.actions.where((p) => _aggressive(p.action.type)).length;
-      final best = preflopAction(
-        position: hero.position!,
-        hole: hand.holeCards,
-        raises: raises,
+      final potState = view.actions.any((p) => _aggressive(p.action.type))
+          ? PreflopPotState.facingOpen
+          : PreflopPotState.unopened;
+      final coaching = CoachingEngine.evaluate(
+        hand.holeCards,
+        potState,
+        action.type,
         canCheck: legal.canCheck,
         canRaise: legal.aggression != null,
       );
-      final quality = action.type == best
-          ? BeginnerGrade.good
-          : best == ActionType.raise &&
-                  (legal.canCheck
-                      ? action.type == ActionType.check
-                      : raises > 0 && action.type == ActionType.call)
-              ? BeginnerGrade.okay
-              : BeginnerGrade.mistake;
+      final best = switch (coaching.recommendedAction) {
+        PreflopAction.fold => ActionType.fold,
+        PreflopAction.call =>
+          legal.canCheck ? ActionType.check : ActionType.call,
+        PreflopAction.raise => legal.aggression!,
+      };
+      final passiveAlternative =
+          coaching.recommendedAction == PreflopAction.raise &&
+              (legal.canCheck
+                  ? action.type == ActionType.check
+                  : potState == PreflopPotState.facingOpen &&
+                      action.type == ActionType.call);
       return (
-        grade: quality,
+        grade: coaching.isOptimal
+            ? BeginnerGrade.good
+            : passiveAlternative
+                ? BeginnerGrade.okay
+                : BeginnerGrade.mistake,
         betterAction: best,
         betterTo: null,
-        reason: raises == 0
-            ? BeginnerReason.openRange
-            : raises == 1
-                ? BeginnerReason.facingOpen
-                : BeginnerReason.facingReraise,
+        reason: BeginnerReason.preflop,
         evGap: null,
+        preflop: coaching,
       );
     }
 
@@ -239,6 +169,7 @@ abstract final class PokerBeginner {
       reason: action.type == ActionType.fold && legal.canCheck
           ? BeginnerReason.freeCheck
           : BeginnerReason.modeledEv,
+      preflop: null,
       evGap: action.type == ActionType.fold && legal.canCheck ? passiveEv : gap,
     );
   }

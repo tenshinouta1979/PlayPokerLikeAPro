@@ -27,10 +27,13 @@ import 'l10n/generated/app_localizations.dart';
 import 'theme/app_theme.dart';
 import 'theme/web_viewport.dart';
 
+const _languagePreference = 'app.language';
+
 Future<void> main() async {
   disableBrowserHistory();
   WidgetsFlutterBinding.ensureInitialized();
   final preferences = SharedPreferencesAsync();
+  final language = await preferences.getString(_languagePreference);
   final local = LocalCountingProgressRepository(preferences);
   final highRoller = HighRollerBankroll(preferences);
   final bankroll = await highRoller.load();
@@ -43,6 +46,9 @@ Future<void> main() async {
   final cloud = await SupabaseTraining.configured();
   runApp(
     PokerMindApp(
+      initialLanguage: language,
+      saveLanguage: (language) =>
+          preferences.setString(_languagePreference, language),
       progressRepository: cloud == null
           ? local
           : SyncedProgressRepository(local, cloud),
@@ -81,6 +87,8 @@ class PokerMindApp extends StatefulWidget {
     this.blackjackRuns,
     this.blackjackStats,
     this.pokerProgress,
+    this.initialLanguage,
+    this.saveLanguage,
   });
 
   final CountingProgressRepository? progressRepository;
@@ -93,6 +101,8 @@ class PokerMindApp extends StatefulWidget {
   final LeaderboardService? leaderboard;
   final BlackjackSession? blackjackSession;
   final PokerBeginnerProgress? pokerProgress;
+  final String? initialLanguage;
+  final Future<void> Function(String)? saveLanguage;
   final int? highRollerBalance;
   final Future<void> Function(int)? saveHighRoller;
   final BlackjackFeedback? blackjackFeedback;
@@ -108,6 +118,16 @@ class PokerMindApp extends StatefulWidget {
 class _PokerMindAppState extends State<PokerMindApp> {
   late var _feel = widget.blackjackFeel;
   late var _bankroll = widget.highRollerBalance;
+  late Locale? _locale = switch (widget.initialLanguage) {
+    'en' => const Locale('en'),
+    'ko' => const Locale('ko'),
+    _ => null,
+  };
+
+  void _setLanguage(String language) {
+    setState(() => _locale = Locale(language));
+    widget.saveLanguage?.call(language).catchError((Object _) {});
+  }
 
   Future<void> _saveFeel(BlackjackFeel feel) async {
     _feel = feel;
@@ -187,9 +207,10 @@ class _PokerMindAppState extends State<PokerMindApp> {
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      locale: _locale,
       theme: AppTheme.dark,
       builder: kIsWeb ? (context, child) => WebViewport(child: child!) : null,
-      home: GameTitleScreen(onSelect: _openGame),
+      home: GameTitleScreen(onSelect: _openGame, onLanguage: _setLanguage),
     );
   }
 }

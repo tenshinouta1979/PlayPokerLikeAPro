@@ -2,35 +2,59 @@ import 'package:poker_engine/poker_engine.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('position and prior raises change the same starting-hand decision', () {
-    const pocketFours = [
-      Card(Suit.hearts, Rank.four),
-      Card(Suit.clubs, Rank.four)
-    ];
-    const kings = [Card(Suit.hearts, Rank.king), Card(Suit.clubs, Rank.king)];
-    ActionType best(TablePosition position, List<Card> hole, int raises,
-            {bool free = false}) =>
-        PokerBeginner.preflopAction(
-          position: position,
-          hole: hole,
-          raises: raises,
-          canCheck: free,
-          canRaise: true,
-        );
-    expect(best(TablePosition.underTheGun, pocketFours, 0), ActionType.fold);
-    expect(best(TablePosition.button, pocketFours, 0), ActionType.raise);
-    expect(best(TablePosition.button, pocketFours, 1), ActionType.fold);
-    expect(best(TablePosition.bigBlind, pocketFours, 1), ActionType.call);
-    expect(best(TablePosition.smallBlind, kings, 1), ActionType.raise);
-    expect(best(TablePosition.smallBlind, kings, 2), ActionType.raise);
-    expect(best(TablePosition.bigBlind, pocketFours, 0, free: true),
-        ActionType.raise);
-    for (final seat in TablePosition.values) {
-      expect(
-          PokerBeginner.chart(seat, BeginnerChart.call).cells.intersection(
-              PokerBeginner.chart(seat, BeginnerChart.threeBet).cells),
-          isEmpty);
+  test('all 169 starting hands have metadata in grid order', () {
+    final entries = List.generate(169, HandRange.notationForCell);
+    expect(startingHands.keys, entries);
+    expect(startingHands.values.map((hand) => hand.$1).toSet(),
+        StartingHandTier.values.toSet());
+    for (final first in Card.standardDeck) {
+      for (final second in Card.standardDeck.where((c) => c.id > first.id)) {
+        final cell = HandRange.cellFor(first, second);
+        expect(startingHandFor(first, second), startingHands[entries[cell]]);
+      }
     }
+  });
+
+  test('hand-first examples distinguish tier, situation and next step', () {
+    PreflopCoaching grade(
+            Rank high, Rank low, PreflopPotState pot, ActionType action,
+            {bool suited = false, bool free = false, bool canRaise = true}) =>
+        CoachingEngine.evaluate([
+          Card(Suit.hearts, high),
+          Card(suited ? Suit.hearts : Suit.clubs, low),
+        ], pot, action, canCheck: free, canRaise: canRaise);
+    const open = PreflopPotState.unopened;
+    const raised = PreflopPotState.facingOpen;
+    final kingEight = grade(Rank.king, Rank.eight, open, ActionType.fold);
+    expect(kingEight.tier, StartingHandTier.trap);
+    expect(kingEight.feedback.handSummary, HandSummaryTag.weakerSideCard);
+    expect(kingEight.isOptimal, isTrue);
+    final eightSeven =
+        grade(Rank.eight, Rank.seven, raised, ActionType.call, suited: true);
+    expect(eightSeven.tier, StartingHandTier.playable);
+    expect(eightSeven.recommendedAction, PreflopAction.fold);
+    expect(eightSeven.feedback.actionReason, PreflopReason.foldAfterRaise);
+    expect(eightSeven.feedback.nextStepTip, NextStepTip.suitedConnector);
+    expect(eightSeven.isOptimal, isFalse);
+    final aceJack = grade(Rank.ace, Rank.jack, open, ActionType.raise);
+    expect(aceJack.tier, StartingHandTier.strong);
+    expect(aceJack.recommendedAction, PreflopAction.raise);
+    expect(
+        grade(Rank.ace, Rank.jack, raised, ActionType.call).isOptimal, isTrue);
+    final fives = grade(Rank.five, Rank.five, raised, ActionType.call);
+    expect(fives.recommendedAction, PreflopAction.call);
+    expect(fives.feedback.nextStepTip, NextStepTip.pair);
+    expect(
+        grade(Rank.ace, Rank.king, raised, ActionType.raise).isOptimal, isTrue);
+    expect(
+        grade(Rank.ace, Rank.king, raised, ActionType.call, canRaise: false)
+            .isOptimal,
+        isTrue);
+    final free =
+        grade(Rank.seven, Rank.two, open, ActionType.check, free: true);
+    expect(free.recommendedAction, PreflopAction.call);
+    expect(free.isOptimal, isTrue);
+    expect(free.feedback.actionReason, PreflopReason.checkFree);
   });
 
   test('known cards identify made strength and a current flush draw', () {

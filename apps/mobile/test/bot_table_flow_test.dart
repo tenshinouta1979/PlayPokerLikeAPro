@@ -48,6 +48,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Starting-hand chart'), findsOneWidget);
         expect(find.text('AKs'), findsOneWidget);
+        expect(find.text('Premium'), findsOneWidget);
+        expect(find.text('Conditional'), findsOneWidget);
         await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();
         final board = find.byKey(const ValueKey('poker-board'));
@@ -80,9 +82,16 @@ void main() {
         expectStable();
         expect(find.textContaining('Preflop · '), findsOneWidget);
         expect(find.text('Flop'), findsOneWidget);
-        expect(find.textContaining('Best play:'), findsOneWidget);
         expect(
-          find.textContaining('opening chart before anyone raises'),
+          find.textContaining('Your hand', findRichText: true),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('What to do', findRichText: true),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Next  ', findRichText: true),
           findsOneWidget,
         );
         expect(_metaContaining('1/100 · Goal 70%'), findsOneWidget);
@@ -116,6 +125,30 @@ void main() {
       },
     );
   }
+
+  testWidgets('title language switches the table and records the preference', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final saved = <String>[];
+    await tester.pumpWidget(
+      PokerMindApp(
+        initialLanguage: 'en',
+        saveLanguage: (language) async => saved.add(language),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('한국어'));
+    await tester.tap(find.text('한국어'));
+    await tester.pumpAndSettle();
+    expect(find.text('포커마인드 프로'), findsOneWidget);
+    expect(saved, ['ko']);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.pumpAndSettle();
+    expect(find.text('포커 · 홀덤'), findsOneWidget);
+    expect(find.text('코치'), findsOneWidget);
+  });
 
   testWidgets(
     'HUD starts off, preset commits a keyboard raise, and Enter deals again',
