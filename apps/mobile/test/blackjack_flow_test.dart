@@ -14,6 +14,38 @@ import 'package:poker_mind_pro/theme/app_theme.dart';
 import 'game_navigation.dart';
 
 void main() {
+  testWidgets('dealer and player stay close together on tall screens', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(480, 980));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final game = BlackjackSession(
+      shoe: BlackjackShoe(
+        openingCards: const [
+          Card(Suit.spades, Rank.five),
+          Card(Suit.spades, Rank.six),
+          Card(Suit.spades, Rank.four),
+          Card(Suit.spades, Rank.queen),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: BlackjackScreen(session: game),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    final dealer = tester.getCenter(find.textContaining('Dealer · '));
+    final player = tester.getCenter(find.textContaining('You · '));
+    expect(player.dy - dealer.dy, inInclusiveRange(200, 400));
+    expect(find.text('Hit [H]').hitTestable(), findsOneWidget);
+  });
+
   testWidgets(
     'Sharp pulse resumes the same decision and pays a legal deviation',
     (tester) async {

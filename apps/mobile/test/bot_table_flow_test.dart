@@ -11,43 +11,144 @@ import 'package:poker_mind_pro/l10n/generated/app_localizations.dart';
 import 'package:poker_mind_pro/main.dart';
 import 'package:poker_mind_pro/theme/app_theme.dart';
 
+Finder _metaContaining(String text) => find.byWidgetPredicate(
+  (widget) => widget is Tooltip && (widget.message?.contains(text) ?? false),
+);
+
 void main() {
-  testWidgets(
-    'review explains why folding rather than checking was a mistake',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(390, 844));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      late BotTableController controller;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: BotTableScreen(
-            createController: () => controller = BotTableController(
-              seed: 15,
-              move: (turn) => SynchronousFuture(decideBotTableTurn(turn)),
-              analyze: (turn) => SynchronousFuture(analyzeBotTableHero(turn)),
+  for (final size in [
+    const Size(390, 844),
+    const Size(360, 640),
+    const Size(480, 980),
+    const Size(480, 1200),
+  ]) {
+    testWidgets(
+      'Coach retains past decisions without moving the table at $size',
+      (tester) async {
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        late BotTableController controller;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: BotTableScreen(
+              createController: () => controller = BotTableController(
+                seed: 15,
+                move: (turn) => SynchronousFuture(decideBotTableTurn(turn)),
+                analyze: (turn) => SynchronousFuture(analyzeBotTableHero(turn)),
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final call = controller.view.legal!.toCall;
-      await tester.tap(find.widgetWithText(FilledButton, 'Call $call [C]'));
-      await tester.pumpAndSettle();
-      expect(controller.view.street, BettingStreet.flop);
-      expect(find.widgetWithText(FilledButton, 'Check [C]'), findsOneWidget);
+        );
+        await tester.pumpAndSettle();
+        final call = controller.view.legal!.toCall;
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
+        await tester.pumpAndSettle();
+        expect(find.text('Starting-hand chart'), findsOneWidget);
+        expect(find.text('AKs'), findsOneWidget);
+        expect(find.text('Premium'), findsOneWidget);
+        expect(find.text('Conditional'), findsOneWidget);
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        final board = find.byKey(const ValueKey('poker-board'));
+        final hero = find.byKey(const ValueKey('poker-hero-cards'));
+        final coach = find.byKey(const ValueKey('poker-coach'));
+        final actions = find.byKey(const ValueKey('poker-action-bar'));
+        final stageRect = tester.getRect(
+          find.byKey(const ValueKey('poker-stage')),
+        );
+        final boardRect = tester.getRect(board);
+        final heroRect = tester.getRect(hero);
+        final coachRect = tester.getRect(coach);
+        final actionsRect = tester.getRect(actions);
+        void expectStable() {
+          expect(tester.getRect(board), boardRect);
+          expect(tester.getRect(hero), heroRect);
+          expect(tester.getRect(coach), coachRect);
+          expect(tester.getRect(actions), actionsRect);
+        }
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-      await tester.pumpAndSettle();
-      expect(find.text('Coach: Checking was free.'), findsOneWidget);
-      expect(
-        controller.session.history.single.review.last.feedback.code,
-        CoachCode.foldWhenCheckAvailable,
-      );
-    },
-  );
+        expect(coachRect.bottom, lessThan(boardRect.top));
+        expect(boardRect.bottom, lessThan(heroRect.top));
+        expect(stageRect.height, lessThanOrEqualTo(610));
+        expect(stageRect.contains(boardRect.center), isTrue);
+        expect(find.textContaining('Best play:'), findsNothing);
+        await tester.tap(find.widgetWithText(FilledButton, 'Call $call [C]'));
+        await tester.pumpAndSettle();
+        expect(controller.view.street, BettingStreet.flop);
+        expect(find.widgetWithText(FilledButton, 'Check [C]'), findsOneWidget);
+        expectStable();
+        expect(find.textContaining('Preflop · '), findsOneWidget);
+        expect(find.text('Flop'), findsOneWidget);
+        expect(
+          find.textContaining('Your hand', findRichText: true),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('What to do', findRichText: true),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Next  ', findRichText: true),
+          findsOneWidget,
+        );
+        expect(_metaContaining('1/100 · Goal 70%'), findsOneWidget);
+        expect(find.byType(Dialog), findsNothing);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+        await tester.pumpAndSettle();
+        expect(find.text('Flop · Mistake'), findsOneWidget);
+        expect(find.text('Best play: Check'), findsOneWidget);
+        expect(find.textContaining('2 decisions:'), findsOneWidget);
+        expect(_metaContaining('2/100 · Goal 70%'), findsOneWidget);
+        expect(find.textContaining('Checking costs nothing'), findsOneWidget);
+        expect(find.textContaining('Preflop · '), findsOneWidget);
+        expect(find.byType(Dialog), findsNothing);
+        expectStable();
+        expect(
+          controller.session.history.single.review.last.feedback.code,
+          CoachCode.foldWhenCheckAvailable,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(find.text('Hand 1'), findsOneWidget);
+        expect(find.textContaining('2 decisions:'), findsOneWidget);
+        expect(find.text('Best play: Check'), findsOneWidget);
+        expectStable();
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+        await tester.pumpAndSettle();
+        expect(find.text('Hand 2'), findsOneWidget);
+        expect(find.textContaining('2 decisions:'), findsNothing);
+        expectStable();
+      },
+    );
+  }
+
+  testWidgets('title language switches the table and records the preference', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final saved = <String>[];
+    await tester.pumpWidget(
+      PokerMindApp(
+        initialLanguage: 'en',
+        saveLanguage: (language) async => saved.add(language),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('한국어'));
+    await tester.tap(find.text('한국어'));
+    await tester.pumpAndSettle();
+    expect(find.text('포커마인드 프로'), findsOneWidget);
+    expect(saved, ['ko']);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.pumpAndSettle();
+    expect(find.text('포커 · 홀덤'), findsOneWidget);
+    expect(find.text('코치'), findsOneWidget);
+  });
 
   testWidgets(
     'HUD starts off, preset commits a keyboard raise, and Enter deals again',
@@ -111,10 +212,10 @@ void main() {
               view.targetForPotFraction(.75),
             ),
       );
-      expect(find.textContaining('Coach:'), findsOneWidget);
+      expect(find.textContaining('Good,'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
-      expect(find.text('Hand 2'), findsOneWidget);
+      expect(find.textContaining('#2 ·'), findsOneWidget);
     },
   );
 
@@ -277,14 +378,16 @@ void main() {
     }
     expect(popup, findsNothing);
     expect(
-      find.text(pulse.followUp == null ? 'Streak 1' : 'Streak 2'),
+      _metaContaining(pulse.followUp == null ? 'Streak 1' : 'Streak 2'),
       findsOneWidget,
     );
     expect(
-      find.text(pulse.followUp == null ? '+35 quiz chips' : '+80 quiz chips'),
+      _metaContaining(
+        pulse.followUp == null ? '+35 quiz chips' : '+80 quiz chips',
+      ),
       findsOneWidget,
     );
-    expect(find.text('Fast +10'), findsOneWidget);
+    expect(_metaContaining('Fast +10'), findsOneWidget);
     expectSameDecision();
     await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
     await tester.pumpAndSettle();

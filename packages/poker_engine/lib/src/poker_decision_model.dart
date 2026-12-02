@@ -29,6 +29,7 @@ abstract final class PokerDecisionModel {
     required int pot,
     required int seed,
     List<PokerRaise> raises = const [],
+    List<bool>? potSized,
   }) {
     final profile = BotProfile.preset(style);
     final raiseRange = profile.raisingRange;
@@ -91,8 +92,9 @@ abstract final class PokerDecisionModel {
               : 0.0;
       for (var i = 0; i < raises.length; i++) {
         final raise = raises[i];
-        final callRate =
-            1 - foldChance(style, HandCategory.values[category], i == 1);
+        final callRate = 1 -
+            foldChance(
+                style, HandCategory.values[category], potSized?[i] ?? i == 1);
         final evIfCalled = callEv(pot + raise.opponentCost, raise.cost, share);
         evs[i] += (1 - callRate) * pot + callRate * evIfCalled;
         called[i] += callRate * evIfCalled;

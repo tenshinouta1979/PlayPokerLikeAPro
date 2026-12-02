@@ -1,14 +1,17 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:poker_engine/poker_engine.dart' as engine;
 
+import '../../data/poker_beginner_progress.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../blackjack/blackjack_feedback.dart';
 import '../blackjack/blackjack_table_art.dart';
 import '../navigation/game_exit_dialog.dart';
+import 'bot_table_beginner.dart';
 import 'bot_table_controller.dart';
 import 'bot_table_text.dart';
 import 'poker_pulse_dialog.dart';
@@ -25,6 +28,7 @@ class BotTableScreen extends StatefulWidget {
     this.saveFeel,
     this.trainingBuilder,
     this.pulseSeed,
+    this.beginnerProgress,
   });
 
   final BotTableController Function() createController;
@@ -33,6 +37,7 @@ class BotTableScreen extends StatefulWidget {
   final Future<void> Function(BlackjackFeel)? saveFeel;
   final WidgetBuilder? trainingBuilder;
   final int? pulseSeed;
+  final PokerBeginnerProgress? beginnerProgress;
 
   @override
   State<BotTableScreen> createState() => _BotTableScreenState();
@@ -50,6 +55,12 @@ class _BotTableScreenState extends State<BotTableScreen> {
   bool _showHud = false;
   bool _sizing = false;
   bool _confirmingExit = false;
+  bool _chartOpen = false;
+  late final _beginner = widget.beginnerProgress ?? PokerBeginnerProgress();
+  final _decisions = <StreetDecision>[];
+  ({int hand, List<StreetDecision> decisions})? _completedCoaching;
+  (int, int)? _strengthSpot;
+  engine.BeginnerStrength? _strength;
   late engine.BotTableView _last;
 
   @override
@@ -77,6 +88,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
   void _onTurn() {
     final view = _controller.view;
     if (view.number != _last.number) {
+      _decisions.clear();
       _sound(BlackjackCue.deal);
       _buzz(BlackjackBuzz.light);
     } else {
@@ -86,6 +98,10 @@ class _BotTableScreenState extends State<BotTableScreen> {
         _sound(BlackjackCue.bet);
       }
       if (view.complete && !_last.complete) {
+        _completedCoaching = (
+          hand: view.number,
+          decisions: List.of(_decisions),
+        );
         _sound(BlackjackCue.payout);
         if (_paid(view).containsKey(engine.BotTableSession.hero)) {
           _sound(BlackjackCue.win);
@@ -176,7 +192,126 @@ class _BotTableScreenState extends State<BotTableScreen> {
     if (action.type == engine.ActionType.fold) _sound(BlackjackCue.discard);
     _focus.requestFocus();
     if (_sizing) setState(() => _sizing = false);
+    final view = _controller.view;
+    final decision = engine.PokerBeginner.grade(
+      view,
+      action,
+      _controller.heroAnalysis!,
+    );
+    _decisions.add((street: view.street, decision: decision));
+    unawaited(_beginner.record(decision.grade).catchError((Object _) {}));
     _controller.act(action);
+  }
+
+  Future<void> _showChart() async {
+    if (_pulseOpen ||
+        _chartOpen ||
+        !mounted ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    _chartOpen = true;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => const BeginnerChartDialog(),
+    );
+    if (!mounted) return;
+    _chartOpen = false;
+    _focus.requestFocus();
+  }
+
+  Widget _metaStrip(AppLocalizations t, engine.BotTableView view) {
+    const small = engine.BotTableSession.smallBlind;
+    const big = engine.BotTableSession.bigBlind;
+    final bonus = chips(t, _pulses.bonus);
+    final details = [
+      t.botHand(view.number),
+      t.botBlinds(small, big),
+      t.pokerPulseStreak(_pulses.streak),
+      t.pokerPulseChips(bonus),
+      if (_fastPulse) t.pokerPulseFast(engine.pokerFastBonus),
+      t.pokerBeginnerProgress(
+        _beginner.percent,
+        _beginner.count,
+        engine.PokerBeginner.window,
+        engine.PokerBeginner.target,
+      ),
+    ];
+    return SizedBox(
+      height: 38,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 12, right: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Tooltip(
+                message: details.join(' · '),
+                child: Text(
+                  t.pokerTableMeta(
+                    view.number,
+                    small,
+                    big,
+                    _pulses.streak,
+                    bonus,
+                    _beginner.percent,
+                    engine.PokerBeginner.target,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppTheme.cardPaper,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: t.pokerBeginnerChartKey,
+              onPressed: _showChart,
+              icon: const Icon(Icons.grid_on, size: 17),
+            ),
+            PopupMenuButton<_Setting>(
+              enabled: !_pulseOpen,
+              tooltip: t.pokerTableSettings,
+              icon: Icon(
+                _feel.sound ? Icons.volume_up : Icons.volume_off,
+                size: 17,
+              ),
+              onSelected: _setting,
+              itemBuilder: (_) => [
+                CheckedPopupMenuItem(
+                  value: _Setting.sound,
+                  checked: _feel.sound,
+                  child: Text(_feel.sound ? t.bjSoundOn : t.bjSoundOff),
+                ),
+                CheckedPopupMenuItem(
+                  value: _Setting.haptics,
+                  checked: _feel.haptics,
+                  child: Text(_feel.haptics ? t.bjHapticsOn : t.bjHapticsOff),
+                ),
+                CheckedPopupMenuItem(
+                  value: _Setting.hud,
+                  checked: _showHud,
+                  child: Text(t.pokerHud),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  engine.BeginnerStrength? _currentStrength(engine.BotTableView view) {
+    final spot = (view.number, view.board.length);
+    if (_strengthSpot != spot) {
+      _strengthSpot = spot;
+      final hole = view.seats.first.hand?.holeCards;
+      _strength = hole == null || hole.length != 2
+          ? null
+          : engine.PokerBeginner.strength(hole, view.board);
+    }
+    return _strength;
   }
 
   void _checkCall() {
@@ -257,6 +392,8 @@ class _BotTableScreenState extends State<BotTableScreen> {
     final root = widget.trainingBuilder != null;
     final table = CallbackShortcuts(
       bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyG, includeRepeats: false):
+            _showChart,
         const SingleActivator(
           LogicalKeyboardKey.keyF,
           includeRepeats: false,
@@ -341,90 +478,23 @@ class _BotTableScreenState extends State<BotTableScreen> {
                     0 => t.botCheck,
                     final int amount => t.botCall(chips(t, amount)),
                   };
-                  return Column(
+                  final strength = _currentStrength(view);
+                  final completed = _completedCoaching;
+                  final showCompleted = view.complete || _decisions.isEmpty;
+                  final coaching = showCompleted && completed != null
+                      ? completed.decisions
+                      : _decisions;
+                  final content = Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: BannerPlate(
-                          fill: AppTheme.tableWood,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceAround,
-                                children: [
-                                  Text(
-                                    t.botHand(view.number),
-                                    style: AppTheme.display,
-                                  ),
-                                  Text(
-                                    t.botBlinds(
-                                      engine.BotTableSession.smallBlind,
-                                      engine.BotTableSession.bigBlind,
-                                    ),
-                                  ),
-                                  PopupMenuButton<_Setting>(
-                                    enabled: !_pulseOpen,
-                                    tooltip: t.pokerTableSettings,
-                                    icon: Icon(
-                                      _feel.sound
-                                          ? Icons.volume_up
-                                          : Icons.volume_off,
-                                      size: 19,
-                                    ),
-                                    onSelected: _setting,
-                                    itemBuilder: (_) => [
-                                      CheckedPopupMenuItem(
-                                        value: _Setting.sound,
-                                        checked: _feel.sound,
-                                        child: Text(
-                                          _feel.sound
-                                              ? t.bjSoundOn
-                                              : t.bjSoundOff,
-                                        ),
-                                      ),
-                                      CheckedPopupMenuItem(
-                                        value: _Setting.haptics,
-                                        checked: _feel.haptics,
-                                        child: Text(
-                                          _feel.haptics
-                                              ? t.bjHapticsOn
-                                              : t.bjHapticsOff,
-                                        ),
-                                      ),
-                                      CheckedPopupMenuItem(
-                                        value: _Setting.hud,
-                                        checked: _showHud,
-                                        child: Text(t.pokerHud),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 5),
-                                child: Wrap(
-                                  spacing: 12,
-                                  alignment: WrapAlignment.center,
-                                  children: [
-                                    Text(t.pokerPulseStreak(_pulses.streak)),
-                                    Text(
-                                      t.pokerPulseChips(
-                                        chips(t, _pulses.bonus),
-                                      ),
-                                    ),
-                                    if (_fastPulse)
-                                      Text(
-                                        t.pokerPulseFast(engine.pokerFastBonus),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                      _metaStrip(t, view),
+                      BeginnerFeedback(
+                        key: const ValueKey('poker-coach'),
+                        hand: showCompleted && completed != null
+                            ? completed.hand
+                            : view.number,
+                        decisions: coaching,
+                        complete: showCompleted && completed != null,
                       ),
                       if (_showHud)
                         _Hud(view: view, analysis: _controller.heroAnalysis),
@@ -434,11 +504,28 @@ class _BotTableScreenState extends State<BotTableScreen> {
                           heroActionLabel: heroActionLabel,
                         ),
                       ),
+                      Text(
+                        strength == null
+                            ? ''
+                            : beginnerStrengthText(t, strength),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppTheme.cardPaper,
+                          fontSize: 12,
+                        ),
+                      ),
                       Padding(
+                        key: const ValueKey('poker-action-bar'),
                         padding: const EdgeInsets.fromLTRB(10, 3, 10, 9),
                         child: _actions(t, view, heroActionLabel),
                       ),
                     ],
+                  );
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 770),
+                      child: content,
+                    ),
                   );
                 },
               ),
@@ -463,35 +550,43 @@ class _BotTableScreenState extends State<BotTableScreen> {
     String? heroActionLabel,
   ) {
     if (view.complete) {
-      final verdict =
-          view.review.reversed
-              .where(
-                (decision) => decision.feedback.code != engine.CoachCode.ok,
-              )
-              .firstOrNull ??
-          view.review.lastOrNull;
       final canDeal = _controller.session.canDeal;
+      final paid = _paid(view);
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 5,
+        spacing: 4,
         children: [
-          if (verdict != null)
-            Text(
-              feedbackText(t, verdict.feedback.code),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.cardIvory),
-            ),
-          _button(
-            t.pokerKey(canDeal ? t.botNextHand : t.botRebuy, t.pokerEnter),
-            _next,
-            primary: true,
+          Text(
+            paid.entries
+                .map((e) => t.botShare(playerName(t, e.key), chips(t, e.value)))
+                .join(t.bjOutcomeSeparator),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.display.copyWith(color: AppTheme.gold),
           ),
-          if (canDeal && _controller.session.canRebuy)
-            TextButton(
-              onPressed: () => _next(rebuy: true),
-              child: Text(t.botRebuy),
-            ),
+          Row(
+            spacing: 7,
+            children: [
+              Expanded(
+                child: _button(
+                  t.pokerKey(
+                    canDeal ? t.botNextHand : t.botRebuy,
+                    t.pokerEnter,
+                  ),
+                  _next,
+                  primary: true,
+                  singleLine: true,
+                ),
+              ),
+              if (canDeal && _controller.session.canRebuy)
+                TextButton(
+                  onPressed: () => _next(rebuy: true),
+                  child: Text(t.botRebuy),
+                ),
+            ],
+          ),
         ],
       );
     }
@@ -547,6 +642,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
                 t.pokerKey(heroActionLabel ?? t.botCheck, 'C'),
                 ready ? _checkCall : null,
                 primary: true,
+                singleLine: true,
               ),
             ),
             Expanded(
@@ -566,12 +662,21 @@ class _BotTableScreenState extends State<BotTableScreen> {
     );
   }
 
-  Widget _button(String label, VoidCallback? action, {bool primary = false}) =>
-      FilledButton(
-        style: forgedButtonStyle(prominent: primary, enabled: action != null),
-        onPressed: action,
-        child: Text(label, textAlign: TextAlign.center),
-      );
+  Widget _button(
+    String label,
+    VoidCallback? action, {
+    bool primary = false,
+    bool singleLine = false,
+  }) => FilledButton(
+    style: forgedButtonStyle(prominent: primary, enabled: action != null),
+    onPressed: action,
+    child: singleLine
+        ? FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, maxLines: 1, softWrap: false),
+          )
+        : Text(label, textAlign: TextAlign.center),
+  );
 }
 
 Map<int, int> _paid(engine.BotTableView view) {
@@ -595,11 +700,11 @@ class _Stage extends StatelessWidget {
 
   static const seats = [
     Alignment(0, .91),
-    Alignment(-.95, -.37),
+    Alignment(-.95, .72),
     Alignment(-.92, -.91),
     Alignment(0, -.92),
     Alignment(.92, -.91),
-    Alignment(.95, -.37),
+    Alignment(.95, .72),
   ];
 
   @override
@@ -618,56 +723,95 @@ class _Stage extends StatelessWidget {
       decoration: const BoxDecoration(gradient: AppTheme.tableStage),
       child: RepaintBoundary(
         child: CustomPaint(
+          key: const ValueKey('poker-stage'),
           painter: const StageMural(),
           child: LayoutBuilder(
             builder: (context, bounds) {
-              final cardWidth = math.min(66.0, (bounds.maxWidth - 34) / 5);
-              final holeWidth = math.min(104.0, bounds.maxHeight * .165);
+              final compact = bounds.maxHeight < 470;
+              final cardWidth = math.min(
+                math.min(66.0, (bounds.maxWidth - 34) / 5),
+                bounds.maxHeight * (compact ? .111 : .132),
+              );
+              final holeWidth = math.min(
+                104.0,
+                bounds.maxHeight * (compact ? .12 : .148),
+              );
+              final heroBottom = compact ? 6.0 : bounds.maxHeight * .045;
+              const seatHeight = 70.0;
+              final boardBottom =
+                  heroBottom +
+                  seatHeight +
+                  holeWidth * 1.34 +
+                  (compact ? 28 : 55);
+              final potAlignment = Alignment(
+                0,
+                1 -
+                    2 *
+                        (boardBottom + cardWidth * 1.34 + 20) /
+                        bounds.maxHeight,
+              );
               return Stack(
                 fit: StackFit.expand,
                 clipBehavior: Clip.hardEdge,
                 children: [
                   for (var seat = 1; seat < seats.length; seat++)
                     Align(
-                      alignment: seats[seat],
+                      alignment: compact && seat >= 2 && seat <= 4
+                          ? Alignment(seats[seat].x, -.99)
+                          : seats[seat],
                       child: SizedBox(
-                        width: bounds.maxWidth * .29,
+                        width:
+                            bounds.maxWidth *
+                            (seat == 1 || seat == 5 ? .25 : .29),
                         child: _Seat(
                           view: view,
                           index: seat,
                           last: latest[seat],
                           won: paid.containsKey(seat),
+                          cardWidth: compact ? 22 : 29,
+                          inlineShowdown: compact && seat >= 2 && seat <= 4,
                         ),
                       ),
                     ),
-                  Align(
-                    alignment: const Alignment(0, -.18),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: boardBottom,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 7,
                       children: [
-                        Text(
-                          showdown ? t.botShowdown : streetName(t, view.street),
-                          style: AppTheme.display.copyWith(
-                            color: AppTheme.cardIvory,
-                          ),
-                        ),
-                        TableCounter(
-                          icon: Icons.toll,
-                          label: t.botPot(
-                            chips(
-                              t,
-                              view.complete
-                                  ? paid.values.fold(
-                                      0,
-                                      (sum, amount) => sum + amount,
-                                    )
-                                  : view.pot,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: 8,
+                          children: [
+                            Text(
+                              showdown
+                                  ? t.botShowdown
+                                  : streetName(t, view.street),
+                              style: AppTheme.display.copyWith(
+                                color: AppTheme.cardIvory,
+                              ),
                             ),
-                          ),
-                          color: AppTheme.cardIvory,
+                            TableCounter(
+                              icon: Icons.toll,
+                              label: t.botPot(
+                                chips(
+                                  t,
+                                  view.complete
+                                      ? paid.values.fold(
+                                          0,
+                                          (sum, amount) => sum + amount,
+                                        )
+                                      : view.pot,
+                                ),
+                              ),
+                              color: AppTheme.cardIvory,
+                            ),
+                          ],
                         ),
                         Row(
+                          key: const ValueKey('poker-board'),
                           mainAxisSize: MainAxisSize.min,
                           spacing: 4,
                           children: [
@@ -711,28 +855,13 @@ class _Stage extends StatelessWidget {
                                 ),
                           ],
                         ),
-                        if (view.complete && paid.isNotEmpty)
-                          Text(
-                            paid.entries
-                                .map(
-                                  (e) => t.botShare(
-                                    playerName(t, e.key),
-                                    chips(t, e.value),
-                                  ),
-                                )
-                                .join(t.bjOutcomeSeparator),
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.display.copyWith(
-                              color: AppTheme.gold,
-                            ),
-                          ),
                       ],
                     ),
                   ),
-                  Align(
-                    alignment: seats.first,
+                  Positioned(
+                    bottom: heroBottom,
+                    left: 0,
+                    right: 0,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 6,
@@ -740,6 +869,7 @@ class _Stage extends StatelessWidget {
                         if (view.seats.first.hand?.holeCards case final cards?
                             when cards.isNotEmpty)
                           SizedBox(
+                            key: const ValueKey('poker-hero-cards'),
                             width: holeWidth * 1.79,
                             height: holeWidth * 1.34,
                             child: Stack(
@@ -763,6 +893,7 @@ class _Stage extends StatelessWidget {
                           ),
                         SizedBox(
                           width: bounds.maxWidth * .43,
+                          height: seatHeight,
                           child: _Seat(
                             view: view,
                             index: 0,
@@ -781,13 +912,13 @@ class _Stage extends StatelessWidget {
                     _ChipFlight(
                       key: ValueKey((view.number, view.actions.length)),
                       from: seats[last.seat],
-                      to: const Alignment(0, -.22),
+                      to: potAlignment,
                     ),
                   if (!reduce && view.complete)
                     for (final winner in paid.keys)
                       _ChipFlight(
                         key: ValueKey((view.number, winner, 'award')),
-                        from: const Alignment(0, -.22),
+                        from: potAlignment,
                         to: seats[winner],
                       ),
                 ],
@@ -807,12 +938,16 @@ class _Seat extends StatelessWidget {
     required this.last,
     required this.won,
     this.currentAction,
+    this.cardWidth = 29,
+    this.inlineShowdown = false,
   });
   final engine.BotTableView view;
   final int index;
   final engine.TableAction? last;
   final bool won;
   final String? currentAction;
+  final double cardWidth;
+  final bool inlineShowdown;
 
   @override
   Widget build(BuildContext context) {
@@ -826,20 +961,9 @@ class _Seat extends StatelessWidget {
     final action = last;
     final actionLabel =
         currentAction ?? (action == null ? null : playName(t, action));
-    const sigils = [
-      Icons.diamond,
-      Icons.shield,
-      Icons.balance,
-      Icons.bolt,
-      Icons.anchor,
-      Icons.local_fire_department,
-    ];
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 3,
-      children: [
-        if (actionLabel != null)
-          DecoratedBox(
+    final actionChip = actionLabel == null
+        ? const SizedBox(height: 17)
+        : DecoratedBox(
             decoration: BoxDecoration(
               color: AppTheme.tableShadow,
               borderRadius: BorderRadius.circular(10),
@@ -853,19 +977,17 @@ class _Seat extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-          )
-        else
-          const SizedBox(height: 17),
-        if (index != 0 && cards.isNotEmpty)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          );
+    final revealedCards = index != 0 && cards.isNotEmpty
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
             spacing: 3,
             children: [
               for (final (i, card) in cards.indexed)
                 TableCardMotion(
                   key: ValueKey((view.number, i)),
                   card: card,
-                  width: 29,
+                  width: cardWidth,
                   angle: 0,
                   lift: 0,
                   interactive: false,
@@ -873,7 +995,33 @@ class _Seat extends StatelessWidget {
                   faceDownOnArrival: true,
                 ),
             ],
-          ),
+          )
+        : null;
+    const sigils = [
+      Icons.diamond,
+      Icons.shield,
+      Icons.balance,
+      Icons.bolt,
+      Icons.anchor,
+      Icons.local_fire_department,
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 3,
+      children: [
+        if (inlineShowdown && revealedCards != null)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 3,
+            children: [
+              Flexible(child: actionChip),
+              revealedCards,
+            ],
+          )
+        else ...[
+          actionChip,
+          ?revealedCards,
+        ],
         AnimatedContainer(
           duration: reduce ? Duration.zero : const Duration(milliseconds: 190),
           decoration: BoxDecoration(

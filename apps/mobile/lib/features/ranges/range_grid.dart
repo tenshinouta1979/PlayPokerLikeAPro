@@ -13,13 +13,15 @@ class RangeGrid extends StatefulWidget {
   const RangeGrid({
     super.key,
     required this.selected,
-    required this.onPaint,
+    this.onPaint,
     this.review,
+    this.cellAccent,
   });
 
   final Set<int> selected;
-  final void Function(Set<int> cells, bool select) onPaint;
+  final void Function(Set<int> cells, bool select)? onPaint;
   final RangeReview? review;
+  final (Color, String) Function(int cell)? cellAccent;
 
   @override
   State<RangeGrid> createState() => _RangeGridState();
@@ -43,7 +45,7 @@ class _RangeGridState extends State<RangeGrid> {
     _pointer = event.pointer;
     _last = event.localPosition;
     _select = !widget.selected.contains(cell);
-    widget.onPaint({cell}, _select);
+    widget.onPaint?.call({cell}, _select);
   }
 
   void _move(PointerMoveEvent event, double side) {
@@ -60,7 +62,7 @@ class _RangeGridState extends State<RangeGrid> {
         ?_cellAt(start + delta * (step / steps), side),
     };
     _last = _cellAt(end, side) == null ? null : end;
-    if (cells.isNotEmpty) widget.onPaint(cells, _select);
+    if (cells.isNotEmpty) widget.onPaint?.call(cells, _select);
   }
 
   void _end(PointerEvent event) {
@@ -86,7 +88,7 @@ class _RangeGridState extends State<RangeGrid> {
     child: LayoutBuilder(
       builder: (context, constraints) {
         final text = AppLocalizations.of(context);
-        final editable = widget.review == null;
+        final editable = widget.review == null && widget.onPaint != null;
         final side = constraints.maxWidth;
         final matrix = Column(
           children: [
@@ -127,44 +129,52 @@ class _RangeGridState extends State<RangeGrid> {
   Widget _tile(AppLocalizations text, int cell, bool editable) {
     final label = HandRange.notationForCell(cell);
     final mark = _mark(cell);
-    final (fill, outline, foreground, status) = switch (mark) {
-      _Mark.neutral => (
-        AppTheme.surface,
-        AppTheme.background,
-        Colors.white,
-        null,
-      ),
-      _Mark.selected => (
-        AppTheme.gold,
-        AppTheme.background,
-        AppTheme.background,
-        null,
-      ),
-      _Mark.matched => (
-        AppTheme.positive,
-        AppTheme.background,
-        AppTheme.background,
-        text.rangeMatched,
-      ),
-      _Mark.missed => (
-        AppTheme.background,
-        AppTheme.positive,
-        Colors.white,
-        text.rangeMissed,
-      ),
-      _Mark.extra => (
-        AppTheme.negative,
-        AppTheme.background,
-        AppTheme.background,
-        text.rangeExtra,
-      ),
-    };
+    final accent = widget.cellAccent?.call(cell);
+    final (fill, outline, foreground, status) = accent != null
+        ? (
+            Color.alphaBlend(accent.$1.withValues(alpha: .2), AppTheme.surface),
+            AppTheme.background,
+            accent.$1,
+            accent.$2,
+          )
+        : switch (mark) {
+            _Mark.neutral => (
+              AppTheme.surface,
+              AppTheme.background,
+              Colors.white,
+              null,
+            ),
+            _Mark.selected => (
+              AppTheme.gold,
+              AppTheme.background,
+              AppTheme.background,
+              null,
+            ),
+            _Mark.matched => (
+              AppTheme.positive,
+              AppTheme.background,
+              AppTheme.background,
+              text.rangeMatched,
+            ),
+            _Mark.missed => (
+              AppTheme.background,
+              AppTheme.positive,
+              Colors.white,
+              text.rangeMissed,
+            ),
+            _Mark.extra => (
+              AppTheme.negative,
+              AppTheme.background,
+              AppTheme.background,
+              text.rangeExtra,
+            ),
+          };
     return Semantics(
       label: status == null ? label : text.rangeCellStatus(label, status),
       button: editable,
       selected: editable ? mark == _Mark.selected : null,
       onTap: editable
-          ? () => widget.onPaint({cell}, !widget.selected.contains(cell))
+          ? () => widget.onPaint?.call({cell}, !widget.selected.contains(cell))
           : null,
       excludeSemantics: true,
       child: DecoratedBox(

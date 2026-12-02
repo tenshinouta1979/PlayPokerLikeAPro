@@ -1,6 +1,7 @@
 library;
 
 export 'src/cards.dart';
+export 'src/coaching_engine.dart';
 export 'src/training.dart';
 export 'src/counting_session.dart';
 export 'src/energy.dart';
@@ -14,6 +15,8 @@ export 'src/holdem.dart';
 export 'src/bot_table.dart';
 export 'src/poker_pulse.dart';
 export 'src/poker_decision_model.dart';
+export 'src/poker_beginner.dart';
+export 'src/preflop_hands.dart';
 export 'src/bots.dart';
 export 'src/blackjack.dart';
 export 'src/blackjack_bankroll.dart';
