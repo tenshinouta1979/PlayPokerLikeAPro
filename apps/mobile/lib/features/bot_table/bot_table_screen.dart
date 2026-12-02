@@ -56,7 +56,6 @@ class _BotTableScreenState extends State<BotTableScreen> {
   bool _sizing = false;
   bool _confirmingExit = false;
   bool _chartOpen = false;
-  bool _reasonOpen = false;
   late final _beginner = widget.beginnerProgress ?? PokerBeginnerProgress();
   final _decisions = <engine.BeginnerDecision>[];
   (int, int)? _strengthSpot;
@@ -89,7 +88,6 @@ class _BotTableScreenState extends State<BotTableScreen> {
     final view = _controller.view;
     if (view.number != _last.number) {
       _decisions.clear();
-      _reasonOpen = false;
       _sound(BlackjackCue.deal);
       _buzz(BlackjackBuzz.light);
     } else {
@@ -195,7 +193,6 @@ class _BotTableScreenState extends State<BotTableScreen> {
       _controller.heroAnalysis!,
     );
     _decisions.add(decision);
-    _reasonOpen = false;
     unawaited(_beginner.record(decision.grade).catchError((Object _) {}));
     _controller.act(action);
   }
@@ -516,25 +513,24 @@ class _BotTableScreenState extends State<BotTableScreen> {
                         child: _Stage(
                           view: view,
                           heroActionLabel: heroActionLabel,
+                          decision: _decisions.lastOrNull,
+                          summary: view.complete
+                              ? beginnerHandSummary(t, _decisions)
+                              : null,
                         ),
                       ),
-                      if (strength != null)
-                        Text(
-                          beginnerStrengthText(t, strength),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: AppTheme.cardPaper,
-                            fontSize: 12,
-                          ),
+                      Text(
+                        strength == null
+                            ? ''
+                            : beginnerStrengthText(t, strength),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppTheme.cardPaper,
+                          fontSize: 12,
                         ),
-                      if (_decisions.lastOrNull case final latest?)
-                        BeginnerFeedback(
-                          decision: latest,
-                          expanded: _reasonOpen,
-                          onToggle: () =>
-                              setState(() => _reasonOpen = !_reasonOpen),
-                        ),
+                      ),
                       Padding(
+                        key: const ValueKey('poker-action-bar'),
                         padding: const EdgeInsets.fromLTRB(10, 3, 10, 9),
                         child: _actions(t, view, heroActionLabel),
                       ),
@@ -564,26 +560,42 @@ class _BotTableScreenState extends State<BotTableScreen> {
   ) {
     if (view.complete) {
       final canDeal = _controller.session.canDeal;
+      final paid = _paid(view);
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 5,
+        spacing: 4,
         children: [
           Text(
-            beginnerHandSummary(t, _decisions),
+            paid.entries
+                .map((e) => t.botShare(playerName(t, e.key), chips(t, e.value)))
+                .join(t.bjOutcomeSeparator),
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppTheme.cardIvory, fontSize: 12),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.display.copyWith(color: AppTheme.gold),
           ),
-          _button(
-            t.pokerKey(canDeal ? t.botNextHand : t.botRebuy, t.pokerEnter),
-            _next,
-            primary: true,
+          Row(
+            spacing: 7,
+            children: [
+              Expanded(
+                child: _button(
+                  t.pokerKey(
+                    canDeal ? t.botNextHand : t.botRebuy,
+                    t.pokerEnter,
+                  ),
+                  _next,
+                  primary: true,
+                  singleLine: true,
+                ),
+              ),
+              if (canDeal && _controller.session.canRebuy)
+                TextButton(
+                  onPressed: () => _next(rebuy: true),
+                  child: Text(t.botRebuy),
+                ),
+            ],
           ),
-          if (canDeal && _controller.session.canRebuy)
-            TextButton(
-              onPressed: () => _next(rebuy: true),
-              child: Text(t.botRebuy),
-            ),
         ],
       );
     }
@@ -639,6 +651,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
                 t.pokerKey(heroActionLabel ?? t.botCheck, 'C'),
                 ready ? _checkCall : null,
                 primary: true,
+                singleLine: true,
               ),
             ),
             Expanded(
@@ -658,12 +671,21 @@ class _BotTableScreenState extends State<BotTableScreen> {
     );
   }
 
-  Widget _button(String label, VoidCallback? action, {bool primary = false}) =>
-      FilledButton(
-        style: forgedButtonStyle(prominent: primary, enabled: action != null),
-        onPressed: action,
-        child: Text(label, textAlign: TextAlign.center),
-      );
+  Widget _button(
+    String label,
+    VoidCallback? action, {
+    bool primary = false,
+    bool singleLine = false,
+  }) => FilledButton(
+    style: forgedButtonStyle(prominent: primary, enabled: action != null),
+    onPressed: action,
+    child: singleLine
+        ? FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, maxLines: 1, softWrap: false),
+          )
+        : Text(label, textAlign: TextAlign.center),
+  );
 }
 
 Map<int, int> _paid(engine.BotTableView view) {
@@ -681,17 +703,24 @@ Map<int, int> _paid(engine.BotTableView view) {
 }
 
 class _Stage extends StatelessWidget {
-  const _Stage({required this.view, required this.heroActionLabel});
+  const _Stage({
+    required this.view,
+    required this.heroActionLabel,
+    required this.decision,
+    required this.summary,
+  });
   final String? heroActionLabel;
   final engine.BotTableView view;
+  final engine.BeginnerDecision? decision;
+  final String? summary;
 
   static const seats = [
     Alignment(0, .91),
-    Alignment(-.95, -.37),
+    Alignment(-.95, .72),
     Alignment(-.92, -.91),
     Alignment(0, -.92),
     Alignment(.92, -.91),
-    Alignment(.95, -.37),
+    Alignment(.95, .72),
   ];
 
   @override
@@ -713,53 +742,93 @@ class _Stage extends StatelessWidget {
           painter: const StageMural(),
           child: LayoutBuilder(
             builder: (context, bounds) {
-              final cardWidth = math.min(66.0, (bounds.maxWidth - 34) / 5);
-              final holeWidth = math.min(104.0, bounds.maxHeight * .165);
+              final compact = bounds.maxHeight < 470;
+              final cardWidth = math.min(
+                math.min(66.0, (bounds.maxWidth - 34) / 5),
+                bounds.maxHeight * (compact ? .111 : .132),
+              );
+              final holeWidth = math.min(
+                104.0,
+                bounds.maxHeight * (compact ? .12 : .148),
+              );
+              final heroBottom = compact ? 6.0 : bounds.maxHeight * .045;
+              const seatHeight = 70.0;
+              const coachHeight = 72.0;
+              final coachBottom =
+                  heroBottom +
+                  seatHeight +
+                  holeWidth * 1.34 +
+                  (compact ? 10 : 12);
+              final boardBottom = coachBottom + coachHeight + 5;
+              final potAlignment = Alignment(
+                0,
+                1 -
+                    2 *
+                        (boardBottom + cardWidth * 1.34 + 20) /
+                        bounds.maxHeight,
+              );
               return Stack(
                 fit: StackFit.expand,
                 clipBehavior: Clip.hardEdge,
                 children: [
                   for (var seat = 1; seat < seats.length; seat++)
                     Align(
-                      alignment: seats[seat],
+                      alignment: compact && seat >= 2 && seat <= 4
+                          ? Alignment(seats[seat].x, -.99)
+                          : seats[seat],
                       child: SizedBox(
-                        width: bounds.maxWidth * .29,
+                        width:
+                            bounds.maxWidth *
+                            (seat == 1 || seat == 5 ? .25 : .29),
                         child: _Seat(
                           view: view,
                           index: seat,
                           last: latest[seat],
                           won: paid.containsKey(seat),
+                          cardWidth: compact ? 22 : 29,
+                          inlineShowdown: compact && seat >= 2 && seat <= 4,
                         ),
                       ),
                     ),
-                  Align(
-                    alignment: const Alignment(0, -.18),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: boardBottom,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 7,
                       children: [
-                        Text(
-                          showdown ? t.botShowdown : streetName(t, view.street),
-                          style: AppTheme.display.copyWith(
-                            color: AppTheme.cardIvory,
-                          ),
-                        ),
-                        TableCounter(
-                          icon: Icons.toll,
-                          label: t.botPot(
-                            chips(
-                              t,
-                              view.complete
-                                  ? paid.values.fold(
-                                      0,
-                                      (sum, amount) => sum + amount,
-                                    )
-                                  : view.pot,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: 8,
+                          children: [
+                            Text(
+                              showdown
+                                  ? t.botShowdown
+                                  : streetName(t, view.street),
+                              style: AppTheme.display.copyWith(
+                                color: AppTheme.cardIvory,
+                              ),
                             ),
-                          ),
-                          color: AppTheme.cardIvory,
+                            TableCounter(
+                              icon: Icons.toll,
+                              label: t.botPot(
+                                chips(
+                                  t,
+                                  view.complete
+                                      ? paid.values.fold(
+                                          0,
+                                          (sum, amount) => sum + amount,
+                                        )
+                                      : view.pot,
+                                ),
+                              ),
+                              color: AppTheme.cardIvory,
+                            ),
+                          ],
                         ),
                         Row(
+                          key: const ValueKey('poker-board'),
                           mainAxisSize: MainAxisSize.min,
                           spacing: 4,
                           children: [
@@ -803,28 +872,13 @@ class _Stage extends StatelessWidget {
                                 ),
                           ],
                         ),
-                        if (view.complete && paid.isNotEmpty)
-                          Text(
-                            paid.entries
-                                .map(
-                                  (e) => t.botShare(
-                                    playerName(t, e.key),
-                                    chips(t, e.value),
-                                  ),
-                                )
-                                .join(t.bjOutcomeSeparator),
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.display.copyWith(
-                              color: AppTheme.gold,
-                            ),
-                          ),
                       ],
                     ),
                   ),
-                  Align(
-                    alignment: seats.first,
+                  Positioned(
+                    bottom: heroBottom,
+                    left: 0,
+                    right: 0,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 6,
@@ -832,6 +886,7 @@ class _Stage extends StatelessWidget {
                         if (view.seats.first.hand?.holeCards case final cards?
                             when cards.isNotEmpty)
                           SizedBox(
+                            key: const ValueKey('poker-hero-cards'),
                             width: holeWidth * 1.79,
                             height: holeWidth * 1.34,
                             child: Stack(
@@ -855,6 +910,7 @@ class _Stage extends StatelessWidget {
                           ),
                         SizedBox(
                           width: bounds.maxWidth * .43,
+                          height: seatHeight,
                           child: _Seat(
                             view: view,
                             index: 0,
@@ -873,15 +929,26 @@ class _Stage extends StatelessWidget {
                     _ChipFlight(
                       key: ValueKey((view.number, view.actions.length)),
                       from: seats[last.seat],
-                      to: const Alignment(0, -.22),
+                      to: potAlignment,
                     ),
                   if (!reduce && view.complete)
                     for (final winner in paid.keys)
                       _ChipFlight(
                         key: ValueKey((view.number, winner, 'award')),
-                        from: const Alignment(0, -.22),
+                        from: potAlignment,
                         to: seats[winner],
                       ),
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    bottom: coachBottom,
+                    height: coachHeight,
+                    child: BeginnerFeedback(
+                      key: const ValueKey('poker-coach'),
+                      decision: decision,
+                      summary: summary,
+                    ),
+                  ),
                 ],
               );
             },
@@ -899,12 +966,16 @@ class _Seat extends StatelessWidget {
     required this.last,
     required this.won,
     this.currentAction,
+    this.cardWidth = 29,
+    this.inlineShowdown = false,
   });
   final engine.BotTableView view;
   final int index;
   final engine.TableAction? last;
   final bool won;
   final String? currentAction;
+  final double cardWidth;
+  final bool inlineShowdown;
 
   @override
   Widget build(BuildContext context) {
@@ -918,20 +989,9 @@ class _Seat extends StatelessWidget {
     final action = last;
     final actionLabel =
         currentAction ?? (action == null ? null : playName(t, action));
-    const sigils = [
-      Icons.diamond,
-      Icons.shield,
-      Icons.balance,
-      Icons.bolt,
-      Icons.anchor,
-      Icons.local_fire_department,
-    ];
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 3,
-      children: [
-        if (actionLabel != null)
-          DecoratedBox(
+    final actionChip = actionLabel == null
+        ? const SizedBox(height: 17)
+        : DecoratedBox(
             decoration: BoxDecoration(
               color: AppTheme.tableShadow,
               borderRadius: BorderRadius.circular(10),
@@ -945,19 +1005,17 @@ class _Seat extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-          )
-        else
-          const SizedBox(height: 17),
-        if (index != 0 && cards.isNotEmpty)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          );
+    final revealedCards = index != 0 && cards.isNotEmpty
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
             spacing: 3,
             children: [
               for (final (i, card) in cards.indexed)
                 TableCardMotion(
                   key: ValueKey((view.number, i)),
                   card: card,
-                  width: 29,
+                  width: cardWidth,
                   angle: 0,
                   lift: 0,
                   interactive: false,
@@ -965,7 +1023,33 @@ class _Seat extends StatelessWidget {
                   faceDownOnArrival: true,
                 ),
             ],
-          ),
+          )
+        : null;
+    const sigils = [
+      Icons.diamond,
+      Icons.shield,
+      Icons.balance,
+      Icons.bolt,
+      Icons.anchor,
+      Icons.local_fire_department,
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 3,
+      children: [
+        if (inlineShowdown && revealedCards != null)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 3,
+            children: [
+              Flexible(child: actionChip),
+              revealedCards,
+            ],
+          )
+        else ...[
+          actionChip,
+          ?revealedCards,
+        ],
         AnimatedContainer(
           duration: reduce ? Duration.zero : const Duration(milliseconds: 190),
           decoration: BoxDecoration(

@@ -12,58 +12,82 @@ import 'package:poker_mind_pro/main.dart';
 import 'package:poker_mind_pro/theme/app_theme.dart';
 
 void main() {
-  testWidgets(
-    'review explains why folding rather than checking was a mistake',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(390, 844));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      late BotTableController controller;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: BotTableScreen(
-            createController: () => controller = BotTableController(
-              seed: 15,
-              move: (turn) => SynchronousFuture(decideBotTableTurn(turn)),
-              analyze: (turn) => SynchronousFuture(analyzeBotTableHero(turn)),
+  for (final size in [const Size(390, 844), const Size(360, 640)]) {
+    testWidgets(
+      'Beginner feedback stays between cards without moving the table at $size',
+      (tester) async {
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        late BotTableController controller;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: BotTableScreen(
+              createController: () => controller = BotTableController(
+                seed: 15,
+                move: (turn) => SynchronousFuture(decideBotTableTurn(turn)),
+                analyze: (turn) => SynchronousFuture(analyzeBotTableHero(turn)),
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final call = controller.view.legal!.toCall;
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
-      await tester.pumpAndSettle();
-      expect(find.text('Starting-hand chart'), findsOneWidget);
-      expect(find.text('AKs'), findsOneWidget);
-      await tester.tap(find.text('Close'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Call $call [C]'));
-      await tester.pumpAndSettle();
-      expect(controller.view.street, BettingStreet.flop);
-      expect(find.widgetWithText(FilledButton, 'Check [C]'), findsOneWidget);
-      expect(find.textContaining('1/100 · Goal 70%'), findsOneWidget);
-      expect(find.byType(Dialog), findsNothing);
+        );
+        await tester.pumpAndSettle();
+        final call = controller.view.legal!.toCall;
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
+        await tester.pumpAndSettle();
+        expect(find.text('Starting-hand chart'), findsOneWidget);
+        expect(find.text('AKs'), findsOneWidget);
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        final board = find.byKey(const ValueKey('poker-board'));
+        final hero = find.byKey(const ValueKey('poker-hero-cards'));
+        final coach = find.byKey(const ValueKey('poker-coach'));
+        final actions = find.byKey(const ValueKey('poker-action-bar'));
+        final boardRect = tester.getRect(board);
+        final heroRect = tester.getRect(hero);
+        final coachRect = tester.getRect(coach);
+        final actionsRect = tester.getRect(actions);
+        void expectStable() {
+          expect(tester.getRect(board), boardRect);
+          expect(tester.getRect(hero), heroRect);
+          expect(tester.getRect(coach), coachRect);
+          expect(tester.getRect(actions), actionsRect);
+        }
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-      await tester.pumpAndSettle();
-      final mistake = find.text('Mistake · Try Check · Free to check');
-      expect(mistake, findsOneWidget);
-      expect(find.textContaining('Checking costs nothing'), findsNothing);
-      expect(find.textContaining('2 decisions:'), findsOneWidget);
-      expect(find.textContaining('2/100 · Goal 70%'), findsOneWidget);
-      await tester.tap(mistake);
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Checking costs nothing'), findsOneWidget);
-      expect(find.byType(Dialog), findsNothing);
-      expect(
-        controller.session.history.single.review.last.feedback.code,
-        CoachCode.foldWhenCheckAvailable,
-      );
-    },
-  );
+        expect(boardRect.bottom, lessThan(coachRect.top));
+        expect(coachRect.bottom, lessThan(heroRect.top));
+        expect(find.textContaining('Best play:'), findsNothing);
+        await tester.tap(find.widgetWithText(FilledButton, 'Call $call [C]'));
+        await tester.pumpAndSettle();
+        expect(controller.view.street, BettingStreet.flop);
+        expect(find.widgetWithText(FilledButton, 'Check [C]'), findsOneWidget);
+        expectStable();
+        expect(find.textContaining('Best play:'), findsOneWidget);
+        expect(find.textContaining('1/100 · Goal 70%'), findsOneWidget);
+        expect(find.byType(Dialog), findsNothing);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+        await tester.pumpAndSettle();
+        expect(find.text('Mistake'), findsOneWidget);
+        expect(find.text('Best play: Check'), findsOneWidget);
+        expect(find.textContaining('2 decisions:'), findsOneWidget);
+        expect(find.textContaining('2/100 · Goal 70%'), findsOneWidget);
+        expect(find.textContaining('Checking costs nothing'), findsOneWidget);
+        expect(find.byType(Dialog), findsNothing);
+        expectStable();
+        expect(
+          controller.session.history.single.review.last.feedback.code,
+          CoachCode.foldWhenCheckAvailable,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Best play:'), findsNothing);
+        expectStable();
+      },
+    );
+  }
 
   testWidgets(
     'HUD starts off, preset commits a keyboard raise, and Enter deals again',

@@ -3,6 +3,7 @@ import 'package:poker_engine/poker_engine.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import '../blackjack/blackjack_table_art.dart';
 import '../ranges/range_grid.dart';
 import 'bot_table_text.dart';
 
@@ -49,105 +50,152 @@ class BeginnerFeedback extends StatelessWidget {
   const BeginnerFeedback({
     super.key,
     required this.decision,
-    required this.expanded,
-    required this.onToggle,
+    required this.summary,
   });
 
-  final BeginnerDecision decision;
-  final bool expanded;
-  final VoidCallback onToggle;
+  final BeginnerDecision? decision;
+  final String? summary;
 
-  String _betterAction(AppLocalizations t) => switch (decision.betterAction) {
-    ActionType.fold => t.botFold,
-    ActionType.check => t.botCheck,
-    ActionType.call => t.pokerBeginnerCall,
-    ActionType.bet =>
-      decision.betterTo == null
-          ? t.pokerBeginnerBet
-          : t.botBetTo(chips(t, decision.betterTo!)),
-    ActionType.raise =>
-      decision.betterTo == null
-          ? t.botRaise
-          : t.botRaiseTo(chips(t, decision.betterTo!)),
-  };
+  String _betterAction(AppLocalizations t, BeginnerDecision decision) =>
+      switch (decision.betterAction) {
+        ActionType.fold => t.botFold,
+        ActionType.check => t.botCheck,
+        ActionType.call => t.pokerBeginnerCall,
+        ActionType.bet =>
+          decision.betterTo == null
+              ? t.pokerBeginnerBet
+              : t.botBetTo(chips(t, decision.betterTo!)),
+        ActionType.raise =>
+          decision.betterTo == null
+              ? t.botRaise
+              : t.botRaiseTo(chips(t, decision.betterTo!)),
+      };
 
-  String _cue(AppLocalizations t) => switch (decision.reason) {
-    BeginnerReason.openRange => t.pokerBeginnerCueOpen,
-    BeginnerReason.facingOpen => t.pokerBeginnerCueFacing,
-    BeginnerReason.facingReraise => t.pokerBeginnerCueReraise,
-    BeginnerReason.freeCheck => t.pokerBeginnerCueCheck,
-    BeginnerReason.modeledEv => t.pokerBeginnerCueEv,
-  };
-
-  String _reason(AppLocalizations t) => switch (decision.reason) {
-    BeginnerReason.openRange => t.pokerBeginnerReasonOpen,
-    BeginnerReason.facingOpen => t.pokerBeginnerReasonFacing,
-    BeginnerReason.facingReraise => t.pokerBeginnerReasonReraise,
-    BeginnerReason.freeCheck => t.pokerBeginnerReasonCheck,
-    BeginnerReason.modeledEv => t.pokerBeginnerReasonEv(
-      chips(t, decision.evGap!.round()),
-    ),
-  };
+  String _reason(AppLocalizations t, BeginnerDecision decision) =>
+      switch (decision.reason) {
+        BeginnerReason.openRange => t.pokerBeginnerReasonOpen,
+        BeginnerReason.facingOpen => t.pokerBeginnerReasonFacing,
+        BeginnerReason.facingReraise => t.pokerBeginnerReasonReraise,
+        BeginnerReason.freeCheck => t.pokerBeginnerReasonCheck,
+        BeginnerReason.modeledEv =>
+          decision.grade == BeginnerGrade.good
+              ? t.pokerBeginnerReasonBestEv
+              : t.pokerBeginnerReasonEv(chips(t, decision.evGap!.round())),
+      };
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return switch (decision.grade) {
-      BeginnerGrade.good => Semantics(
-        liveRegion: true,
-        child: Icon(
-          Icons.check,
-          semanticLabel: t.pokerBeginnerGood,
-          color: AppTheme.positive,
-          size: 18,
-        ),
+    final latest = decision;
+    final (label, icon, color) = switch (latest?.grade) {
+      BeginnerGrade.good => (
+        t.pokerBeginnerGood,
+        Icons.check,
+        AppTheme.positive,
       ),
-      BeginnerGrade.okay => Semantics(
-        liveRegion: true,
-        child: Text(t.pokerBeginnerOkay, textAlign: TextAlign.center),
+      BeginnerGrade.okay => (t.pokerBeginnerOkay, Icons.remove, AppTheme.gold),
+      BeginnerGrade.mistake => (
+        t.pokerBeginnerMistake,
+        Icons.close,
+        AppTheme.negative,
       ),
-      BeginnerGrade.mistake => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
-            liveRegion: true,
-            expanded: expanded,
-            child: TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: AppTheme.cardIvory,
-                visualDensity: VisualDensity.compact,
-              ),
-              onPressed: onToggle,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      t.pokerBeginnerMistake(_betterAction(t), _cue(t)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+      null => (t.pokerBeginnerHandSummary, Icons.list_alt, AppTheme.cardPaper),
+    };
+    final detail = summary;
+    final headline = latest == null
+        ? label
+        : t.pokerBeginnerBestAction(_betterAction(t, latest));
+    return IgnorePointer(
+      child: AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 150),
+        child: latest == null && detail == null
+            ? const SizedBox.expand()
+            : Semantics(
+                key: ValueKey((latest, detail)),
+                liveRegion: true,
+                child: BannerPlate(
+                  fill: AppTheme.tableShadow,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 2,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: 8,
+                          children: [
+                            if (latest != null)
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: color.withValues(alpha: .13),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  child: Row(
+                                    spacing: 3,
+                                    children: [
+                                      Icon(icon, color: color, size: 14),
+                                      Text(
+                                        label,
+                                        style: TextStyle(
+                                          color: color,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            Flexible(
+                              child: Text(
+                                headline,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTheme.display.copyWith(
+                                  color: AppTheme.cardIvory,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (latest != null)
+                          Text(
+                            _reason(t, latest),
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppTheme.cardIvory,
+                              fontSize: 13,
+                              height: 1.1,
+                            ),
+                          ),
+                        if (detail != null)
+                          Text(
+                            detail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppTheme.cardPaper,
+                              fontSize: 12,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  Icon(
-                    expanded ? Icons.expand_less : Icons.expand_more,
-                    size: 18,
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
-          if (expanded)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 4),
-              child: Text(
-                _reason(t),
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: AppTheme.cardPaper),
-              ),
-            ),
-        ],
       ),
-    };
+    );
   }
 }
 
