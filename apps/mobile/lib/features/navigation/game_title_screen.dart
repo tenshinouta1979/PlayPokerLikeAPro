@@ -21,6 +21,35 @@ class GameTitleScreen extends StatefulWidget {
 
 class _GameTitleScreenState extends State<GameTitleScreen> {
   bool _opening = false;
+  bool _keyboardInput = false;
+  TitleGame? _active;
+
+  void _highlight(TitleGame? game) {
+    if (_active != game) setState(() => _active = game);
+  }
+
+  void _hover(TitleGame game) {
+    _keyboardInput = false;
+    _highlight(game);
+  }
+
+  void _leave(TitleGame game) {
+    if (!_keyboardInput && _active == game) _highlight(null);
+  }
+
+  void _key(TitleGame game) {
+    _keyboardInput = true;
+    _highlight(game);
+  }
+
+  void _focus(TitleGame game, bool focused) {
+    if (!_keyboardInput) return;
+    if (focused) {
+      _highlight(game);
+    } else if (_active == game) {
+      _highlight(null);
+    }
+  }
 
   Future<void> _select(TitleGame game) async {
     if (_opening) return;
@@ -167,6 +196,13 @@ class _GameTitleScreenState extends State<GameTitleScreen> {
                                     reduce,
                                     _GameCard(
                                       autofocus: true,
+                                      active: _active == TitleGame.blackjack,
+                                      onHover: () =>
+                                          _hover(TitleGame.blackjack),
+                                      onExit: () => _leave(TitleGame.blackjack),
+                                      onKey: () => _key(TitleGame.blackjack),
+                                      onFocusChange: (focused) =>
+                                          _focus(TitleGame.blackjack, focused),
                                       index: '1',
                                       title: t.bjTitle,
                                       skills: t.titleBlackjackSkills,
@@ -186,6 +222,12 @@ class _GameTitleScreenState extends State<GameTitleScreen> {
                                     1,
                                     reduce,
                                     _GameCard(
+                                      active: _active == TitleGame.poker,
+                                      onHover: () => _hover(TitleGame.poker),
+                                      onExit: () => _leave(TitleGame.poker),
+                                      onKey: () => _key(TitleGame.poker),
+                                      onFocusChange: (focused) =>
+                                          _focus(TitleGame.poker, focused),
                                       index: '2',
                                       title: t.titlePoker,
                                       skills: t.titlePokerSkills,
@@ -238,9 +280,14 @@ class _GameTitleScreenState extends State<GameTitleScreen> {
   }
 }
 
-class _GameCard extends StatefulWidget {
+class _GameCard extends StatelessWidget {
   const _GameCard({
     this.autofocus = false,
+    required this.active,
+    required this.onHover,
+    required this.onExit,
+    required this.onKey,
+    required this.onFocusChange,
     required this.index,
     required this.title,
     required this.skills,
@@ -251,6 +298,11 @@ class _GameCard extends StatefulWidget {
   });
 
   final bool autofocus;
+  final bool active;
+  final VoidCallback onHover;
+  final VoidCallback onExit;
+  final VoidCallback onKey;
+  final ValueChanged<bool> onFocusChange;
   final String index;
   final String title;
   final String skills;
@@ -260,22 +312,11 @@ class _GameCard extends StatefulWidget {
   final VoidCallback onSelect;
 
   @override
-  State<_GameCard> createState() => _GameCardState();
-}
-
-class _GameCardState extends State<_GameCard> {
-  bool _hover = false;
-  bool _focus = false;
-
-  @override
   Widget build(BuildContext context) {
-    final active = _hover || _focus;
     final reduce = MediaQuery.disableAnimationsOf(context);
-    return FocusableActionDetector(
-      autofocus: widget.autofocus,
-      mouseCursor: SystemMouseCursors.click,
-      onShowHoverHighlight: (value) => setState(() => _hover = value),
-      onShowFocusHighlight: (value) => setState(() => _focus = value),
+    final card = FocusableActionDetector(
+      autofocus: autofocus,
+      onFocusChange: onFocusChange,
       shortcuts: const {
         SingleActivator(LogicalKeyboardKey.enter, includeRepeats: false):
             ActivateIntent(),
@@ -283,17 +324,18 @@ class _GameCardState extends State<_GameCard> {
       actions: {
         ActivateIntent: CallbackAction<ActivateIntent>(
           onInvoke: (_) {
-            widget.onSelect();
+            onKey();
+            onSelect();
             return null;
           },
         ),
       },
       child: Semantics(
         button: true,
-        onTap: widget.onSelect,
+        onTap: onSelect,
         child: GestureDetector(
           excludeFromSemantics: true,
-          onTap: widget.onSelect,
+          onTap: onSelect,
           child: AnimatedContainer(
             duration: reduce
                 ? Duration.zero
@@ -342,7 +384,7 @@ class _GameCardState extends State<_GameCard> {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [widget.fill, AppTheme.tableShadow],
+                  colors: [fill, AppTheme.tableShadow],
                 ),
                 shape: const BeveledRectangleBorder(
                   borderRadius: BorderRadius.all(Radius.circular(10)),
@@ -362,7 +404,7 @@ class _GameCardState extends State<_GameCard> {
                           dimension: 25,
                           child: Center(
                             child: Text(
-                              widget.index,
+                              index,
                               style: AppTheme.display.copyWith(
                                 color: AppTheme.cardIvory,
                               ),
@@ -377,13 +419,13 @@ class _GameCardState extends State<_GameCard> {
                     child: Column(
                       children: [
                         ExcludeSemantics(
-                          child: _CardPair(cards: widget.cards, width: 46),
+                          child: _CardPair(cards: cards, width: 46),
                         ),
                         const SizedBox(height: 12),
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            widget.title,
+                            title,
                             style: AppTheme.display.copyWith(
                               fontSize: 31,
                               color: AppTheme.cardIvory,
@@ -392,7 +434,7 @@ class _GameCardState extends State<_GameCard> {
                         ),
                         const SizedBox(height: 5),
                         Text(
-                          widget.skills,
+                          skills,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: AppTheme.cardPaper,
@@ -402,7 +444,7 @@ class _GameCardState extends State<_GameCard> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          widget.hint,
+                          hint,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: AppTheme.cardIvory,
@@ -418,6 +460,20 @@ class _GameCardState extends State<_GameCard> {
             ),
           ),
         ),
+      ),
+    );
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => onHover(),
+      onHover: (_) => onHover(),
+      onExit: (_) => onExit(),
+      child: Focus(
+        canRequestFocus: false,
+        onKeyEvent: (_, event) {
+          if (event is KeyDownEvent) onKey();
+          return KeyEventResult.ignored;
+        },
+        child: card,
       ),
     );
   }
