@@ -11,6 +11,10 @@ import 'package:poker_mind_pro/l10n/generated/app_localizations.dart';
 import 'package:poker_mind_pro/main.dart';
 import 'package:poker_mind_pro/theme/app_theme.dart';
 
+Finder _metaContaining(String text) => find.byWidgetPredicate(
+  (widget) => widget is Tooltip && (widget.message?.contains(text) ?? false),
+);
+
 void main() {
   for (final size in [
     const Size(390, 844),
@@ -19,7 +23,7 @@ void main() {
     const Size(480, 1200),
   ]) {
     testWidgets(
-      'Beginner feedback stays between cards without moving the table at $size',
+      'Coach retains past decisions without moving the table at $size',
       (tester) async {
         await tester.binding.setSurfaceSize(size);
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -64,8 +68,8 @@ void main() {
           expect(tester.getRect(actions), actionsRect);
         }
 
-        expect(boardRect.bottom, lessThan(coachRect.top));
-        expect(coachRect.bottom, lessThan(heroRect.top));
+        expect(coachRect.bottom, lessThan(boardRect.top));
+        expect(boardRect.bottom, lessThan(heroRect.top));
         expect(stageRect.height, lessThanOrEqualTo(610));
         expect(stageRect.contains(boardRect.center), isTrue);
         expect(find.textContaining('Best play:'), findsNothing);
@@ -75,13 +79,13 @@ void main() {
         expect(find.widgetWithText(FilledButton, 'Check [C]'), findsOneWidget);
         expectStable();
         expect(find.textContaining('Preflop · '), findsOneWidget);
-        expect(find.text('Flop is now in play'), findsOneWidget);
-        expect(find.textContaining('Best play:'), findsNothing);
+        expect(find.text('Flop'), findsOneWidget);
+        expect(find.textContaining('Best play:'), findsOneWidget);
         expect(
           find.textContaining('opening chart before anyone raises'),
-          findsNothing,
+          findsOneWidget,
         );
-        expect(find.textContaining('1/100 · Goal 70%'), findsOneWidget);
+        expect(_metaContaining('1/100 · Goal 70%'), findsOneWidget);
         expect(find.byType(Dialog), findsNothing);
 
         await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
@@ -89,8 +93,9 @@ void main() {
         expect(find.text('Flop · Mistake'), findsOneWidget);
         expect(find.text('Best play: Check'), findsOneWidget);
         expect(find.textContaining('2 decisions:'), findsOneWidget);
-        expect(find.textContaining('2/100 · Goal 70%'), findsOneWidget);
+        expect(_metaContaining('2/100 · Goal 70%'), findsOneWidget);
         expect(find.textContaining('Checking costs nothing'), findsOneWidget);
+        expect(find.textContaining('Preflop · '), findsOneWidget);
         expect(find.byType(Dialog), findsNothing);
         expectStable();
         expect(
@@ -99,7 +104,14 @@ void main() {
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
-        expect(find.textContaining('Best play:'), findsNothing);
+        expect(find.text('Hand 1'), findsOneWidget);
+        expect(find.textContaining('2 decisions:'), findsOneWidget);
+        expect(find.text('Best play: Check'), findsOneWidget);
+        expectStable();
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+        await tester.pumpAndSettle();
+        expect(find.text('Hand 2'), findsOneWidget);
+        expect(find.textContaining('2 decisions:'), findsNothing);
         expectStable();
       },
     );
@@ -170,7 +182,7 @@ void main() {
       expect(find.textContaining('Good,'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
-      expect(find.text('Hand 2'), findsOneWidget);
+      expect(find.textContaining('#2 ·'), findsOneWidget);
     },
   );
 
@@ -333,14 +345,16 @@ void main() {
     }
     expect(popup, findsNothing);
     expect(
-      find.text(pulse.followUp == null ? 'Streak 1' : 'Streak 2'),
+      _metaContaining(pulse.followUp == null ? 'Streak 1' : 'Streak 2'),
       findsOneWidget,
     );
     expect(
-      find.text(pulse.followUp == null ? '+35 quiz chips' : '+80 quiz chips'),
+      _metaContaining(
+        pulse.followUp == null ? '+35 quiz chips' : '+80 quiz chips',
+      ),
       findsOneWidget,
     );
-    expect(find.text('Fast +10'), findsOneWidget);
+    expect(_metaContaining('Fast +10'), findsOneWidget);
     expectSameDecision();
     await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
     await tester.pumpAndSettle();

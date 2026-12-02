@@ -58,6 +58,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
   bool _chartOpen = false;
   late final _beginner = widget.beginnerProgress ?? PokerBeginnerProgress();
   final _decisions = <StreetDecision>[];
+  ({int hand, List<StreetDecision> decisions})? _completedCoaching;
   (int, int)? _strengthSpot;
   engine.BeginnerStrength? _strength;
   late engine.BotTableView _last;
@@ -97,6 +98,10 @@ class _BotTableScreenState extends State<BotTableScreen> {
         _sound(BlackjackCue.bet);
       }
       if (view.complete && !_last.complete) {
+        _completedCoaching = (
+          hand: view.number,
+          decisions: List.of(_decisions),
+        );
         _sound(BlackjackCue.payout);
         if (_paid(view).containsKey(engine.BotTableSession.hero)) {
           _sound(BlackjackCue.win);
@@ -215,6 +220,88 @@ class _BotTableScreenState extends State<BotTableScreen> {
     if (!mounted) return;
     _chartOpen = false;
     _focus.requestFocus();
+  }
+
+  Widget _metaStrip(AppLocalizations t, engine.BotTableView view) {
+    const small = engine.BotTableSession.smallBlind;
+    const big = engine.BotTableSession.bigBlind;
+    final bonus = chips(t, _pulses.bonus);
+    final details = [
+      t.botHand(view.number),
+      t.botBlinds(small, big),
+      t.pokerPulseStreak(_pulses.streak),
+      t.pokerPulseChips(bonus),
+      if (_fastPulse) t.pokerPulseFast(engine.pokerFastBonus),
+      t.pokerBeginnerProgress(
+        _beginner.percent,
+        _beginner.count,
+        engine.PokerBeginner.window,
+        engine.PokerBeginner.target,
+      ),
+    ];
+    return SizedBox(
+      height: 38,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 12, right: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Tooltip(
+                message: details.join(' · '),
+                child: Text(
+                  t.pokerTableMeta(
+                    view.number,
+                    small,
+                    big,
+                    _pulses.streak,
+                    bonus,
+                    _beginner.percent,
+                    engine.PokerBeginner.target,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppTheme.cardPaper,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: t.pokerBeginnerChartKey,
+              onPressed: _showChart,
+              icon: const Icon(Icons.grid_on, size: 17),
+            ),
+            PopupMenuButton<_Setting>(
+              enabled: !_pulseOpen,
+              tooltip: t.pokerTableSettings,
+              icon: Icon(
+                _feel.sound ? Icons.volume_up : Icons.volume_off,
+                size: 17,
+              ),
+              onSelected: _setting,
+              itemBuilder: (_) => [
+                CheckedPopupMenuItem(
+                  value: _Setting.sound,
+                  checked: _feel.sound,
+                  child: Text(_feel.sound ? t.bjSoundOn : t.bjSoundOff),
+                ),
+                CheckedPopupMenuItem(
+                  value: _Setting.haptics,
+                  checked: _feel.haptics,
+                  child: Text(_feel.haptics ? t.bjHapticsOn : t.bjHapticsOff),
+                ),
+                CheckedPopupMenuItem(
+                  value: _Setting.hud,
+                  checked: _showHud,
+                  child: Text(t.pokerHud),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   engine.BeginnerStrength? _currentStrength(engine.BotTableView view) {
@@ -394,119 +481,22 @@ class _BotTableScreenState extends State<BotTableScreen> {
                     final int amount => t.botCall(chips(t, amount)),
                   };
                   final strength = _currentStrength(view);
+                  final completed = _completedCoaching;
+                  final showCompleted = view.complete || _decisions.isEmpty;
+                  final coaching = showCompleted && completed != null
+                      ? completed.decisions
+                      : _decisions;
                   final content = Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: BannerPlate(
-                          fill: AppTheme.tableWood,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceAround,
-                                children: [
-                                  Text(
-                                    t.botHand(view.number),
-                                    style: AppTheme.display,
-                                  ),
-                                  Text(
-                                    t.botBlinds(
-                                      engine.BotTableSession.smallBlind,
-                                      engine.BotTableSession.bigBlind,
-                                    ),
-                                  ),
-                                  PopupMenuButton<_Setting>(
-                                    enabled: !_pulseOpen,
-                                    tooltip: t.pokerTableSettings,
-                                    icon: Icon(
-                                      _feel.sound
-                                          ? Icons.volume_up
-                                          : Icons.volume_off,
-                                      size: 19,
-                                    ),
-                                    onSelected: _setting,
-                                    itemBuilder: (_) => [
-                                      CheckedPopupMenuItem(
-                                        value: _Setting.sound,
-                                        checked: _feel.sound,
-                                        child: Text(
-                                          _feel.sound
-                                              ? t.bjSoundOn
-                                              : t.bjSoundOff,
-                                        ),
-                                      ),
-                                      CheckedPopupMenuItem(
-                                        value: _Setting.haptics,
-                                        checked: _feel.haptics,
-                                        child: Text(
-                                          _feel.haptics
-                                              ? t.bjHapticsOn
-                                              : t.bjHapticsOff,
-                                        ),
-                                      ),
-                                      CheckedPopupMenuItem(
-                                        value: _Setting.hud,
-                                        checked: _showHud,
-                                        child: Text(t.pokerHud),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 5),
-                                child: Wrap(
-                                  spacing: 12,
-                                  alignment: WrapAlignment.center,
-                                  children: [
-                                    Text(t.pokerPulseStreak(_pulses.streak)),
-                                    Text(
-                                      t.pokerPulseChips(
-                                        chips(t, _pulses.bonus),
-                                      ),
-                                    ),
-                                    if (_fastPulse)
-                                      Text(
-                                        t.pokerPulseFast(engine.pokerFastBonus),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                t.pokerBeginnerProgress(
-                                  _beginner.percent,
-                                  _beginner.count,
-                                  engine.PokerBeginner.window,
-                                  engine.PokerBeginner.target,
-                                ),
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppTheme.cardPaper,
-                                ),
-                                maxLines: 2,
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: _showChart,
-                              style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                              ),
-                              child: Text(t.pokerBeginnerChartKey),
-                            ),
-                          ],
-                        ),
+                      _metaStrip(t, view),
+                      BeginnerFeedback(
+                        key: const ValueKey('poker-coach'),
+                        hand: showCompleted && completed != null
+                            ? completed.hand
+                            : view.number,
+                        decisions: coaching,
+                        complete: showCompleted && completed != null,
                       ),
                       if (_showHud)
                         _Hud(view: view, analysis: _controller.heroAnalysis),
@@ -514,10 +504,6 @@ class _BotTableScreenState extends State<BotTableScreen> {
                         child: _Stage(
                           view: view,
                           heroActionLabel: heroActionLabel,
-                          decision: _decisions.lastOrNull,
-                          summary: view.complete
-                              ? beginnerHandSummary(t, _decisions)
-                              : null,
                         ),
                       ),
                       Text(
@@ -710,16 +696,9 @@ Map<int, int> _paid(engine.BotTableView view) {
 }
 
 class _Stage extends StatelessWidget {
-  const _Stage({
-    required this.view,
-    required this.heroActionLabel,
-    required this.decision,
-    required this.summary,
-  });
+  const _Stage({required this.view, required this.heroActionLabel});
   final String? heroActionLabel;
   final engine.BotTableView view;
-  final StreetDecision? decision;
-  final String? summary;
 
   static const seats = [
     Alignment(0, .91),
@@ -761,13 +740,11 @@ class _Stage extends StatelessWidget {
               );
               final heroBottom = compact ? 6.0 : bounds.maxHeight * .045;
               const seatHeight = 70.0;
-              const coachHeight = 72.0;
-              final coachBottom =
+              final boardBottom =
                   heroBottom +
                   seatHeight +
                   holeWidth * 1.34 +
-                  (compact ? 10 : 12);
-              final boardBottom = coachBottom + coachHeight + 5;
+                  (compact ? 28 : 55);
               final potAlignment = Alignment(
                 0,
                 1 -
@@ -946,18 +923,6 @@ class _Stage extends StatelessWidget {
                         from: potAlignment,
                         to: seats[winner],
                       ),
-                  Positioned(
-                    left: 12,
-                    right: 12,
-                    bottom: coachBottom,
-                    height: coachHeight,
-                    child: BeginnerFeedback(
-                      key: const ValueKey('poker-coach'),
-                      decision: decision,
-                      summary: summary,
-                      street: view.street,
-                    ),
-                  ),
                 ],
               );
             },

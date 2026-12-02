@@ -48,14 +48,14 @@ String beginnerHandSummary(AppLocalizations t, List<StreetDecision> decisions) {
 class BeginnerFeedback extends StatelessWidget {
   const BeginnerFeedback({
     super.key,
-    required this.decision,
-    required this.summary,
-    required this.street,
+    required this.hand,
+    required this.decisions,
+    required this.complete,
   });
 
-  final StreetDecision? decision;
-  final String? summary;
-  final BettingStreet street;
+  final int hand;
+  final List<StreetDecision> decisions;
+  final bool complete;
 
   String _betterAction(AppLocalizations t, BeginnerDecision decision) =>
       switch (decision.betterAction) {
@@ -84,90 +84,83 @@ class BeginnerFeedback extends StatelessWidget {
               : t.pokerBeginnerReasonEv(chips(t, decision.evGap!.round())),
       };
 
+  (String, IconData, Color) _badge(
+    AppLocalizations t,
+    BeginnerGrade grade,
+  ) => switch (grade) {
+    BeginnerGrade.good => (t.pokerBeginnerGood, Icons.check, AppTheme.positive),
+    BeginnerGrade.okay => (t.pokerBeginnerOkay, Icons.remove, AppTheme.gold),
+    BeginnerGrade.mistake => (
+      t.pokerBeginnerMistake,
+      Icons.close,
+      AppTheme.negative,
+    ),
+  };
+
+  String _label(AppLocalizations t, StreetDecision entry) =>
+      t.pokerBeginnerStreetGrade(
+        streetName(t, entry.street),
+        _badge(t, entry.decision.grade).$1,
+      );
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final latest = decision?.decision;
-    final oldStreet =
-        decision != null &&
-        street != BettingStreet.complete &&
-        decision!.street != street;
-    final (label, icon, color) = switch (latest?.grade) {
-      BeginnerGrade.good => (
-        t.pokerBeginnerGood,
-        Icons.check,
-        AppTheme.positive,
-      ),
-      BeginnerGrade.okay => (t.pokerBeginnerOkay, Icons.remove, AppTheme.gold),
-      BeginnerGrade.mistake => (
-        t.pokerBeginnerMistake,
-        Icons.close,
-        AppTheme.negative,
-      ),
-      null => (t.pokerBeginnerHandSummary, Icons.list_alt, AppTheme.cardPaper),
-    };
-    final detail = summary;
-    final headline = oldStreet
-        ? t.pokerBeginnerNewStreet(streetName(t, street))
-        : latest == null
-        ? label
-        : t.pokerBeginnerBestAction(_betterAction(t, latest));
-    final badgeColor = oldStreet ? AppTheme.steel : color;
-    return IgnorePointer(
-      child: AnimatedSwitcher(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 150),
-        child: latest == null && detail == null
-            ? const SizedBox.expand()
-            : Semantics(
-                key: ValueKey((decision, oldStreet ? street : null, detail)),
-                liveRegion: true,
-                child: BannerPlate(
-                  fill: AppTheme.tableShadow,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
+    final latest = decisions.lastOrNull;
+    final tally = complete ? beginnerHandSummary(t, decisions) : null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 5),
+      child: SizedBox(
+        height: 116,
+        child: BannerPlate(
+          fill: AppTheme.tableShadow,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      t.pokerBeginnerCoach,
+                      style: AppTheme.display.copyWith(fontSize: 15),
+                    ),
+                    Text(
+                      t.botHand(hand),
+                      style: const TextStyle(
+                        color: AppTheme.cardPaper,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+                if (latest == null)
+                  Text(
+                    t.pokerBeginnerCoachEmpty,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppTheme.cardPaper,
+                      fontSize: 13,
+                    ),
+                  )
+                else
+                  Semantics(
+                    liveRegion: true,
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 2,
                       children: [
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
                           spacing: 8,
                           children: [
-                            if (latest != null)
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: badgeColor.withValues(alpha: .13),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  child: Row(
-                                    spacing: 3,
-                                    children: [
-                                      Icon(icon, color: badgeColor, size: 14),
-                                      Text(
-                                        t.pokerBeginnerStreetGrade(
-                                          streetName(t, decision!.street),
-                                          label,
-                                        ),
-                                        style: TextStyle(
-                                          color: badgeColor,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
+                            _gradeBadge(t, latest),
                             Flexible(
                               child: Text(
-                                headline,
+                                t.pokerBeginnerBestAction(
+                                  _betterAction(t, latest.decision),
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTheme.display.copyWith(
@@ -178,33 +171,91 @@ class BeginnerFeedback extends StatelessWidget {
                             ),
                           ],
                         ),
-                        if (latest != null && !oldStreet)
-                          Text(
-                            _reason(t, latest),
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.cardIvory,
-                              fontSize: 13,
-                              height: 1.1,
-                            ),
+                        Text(
+                          _reason(t, latest.decision),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppTheme.cardIvory,
+                            fontSize: 13,
+                            height: 1.1,
                           ),
-                        if (detail != null)
-                          Text(
-                            detail,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.cardPaper,
-                              fontSize: 12,
-                            ),
-                          ),
+                        ),
                       ],
                     ),
                   ),
+                Expanded(
+                  child: ListView.builder(
+                    key: ValueKey(('coach-history', hand, decisions.length)),
+                    primary: false,
+                    padding: EdgeInsets.zero,
+                    itemCount: decisions.isEmpty ? 0 : decisions.length - 1,
+                    itemBuilder: (_, index) {
+                      final entry = decisions[decisions.length - index - 2];
+                      final line = t.pokerBeginnerEarlierDecision(
+                        _label(t, entry),
+                        _betterAction(t, entry.decision),
+                        _reason(t, entry.decision),
+                      );
+                      return Tooltip(
+                        message: line,
+                        child: Text(
+                          line,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppTheme.cardPaper,
+                            fontSize: 12,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
+                if (tally != null)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      tally,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppTheme.cardIvory,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _gradeBadge(AppLocalizations t, StreetDecision entry) {
+    final (_, icon, color) = _badge(t, entry.decision.grade);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .13),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Row(
+          spacing: 3,
+          children: [
+            Icon(icon, color: color, size: 14),
+            Text(
+              _label(t, entry),
+              style: TextStyle(
+                color: color,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
               ),
+            ),
+          ],
+        ),
       ),
     );
   }
