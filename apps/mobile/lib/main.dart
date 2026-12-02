@@ -8,6 +8,7 @@ import 'data/blackjack_run_store.dart';
 import 'data/blackjack_stats_repository.dart';
 import 'data/daily_repository.dart';
 import 'data/high_roller_bankroll.dart';
+import 'data/poker_beginner_progress.dart';
 import 'data/supabase_training.dart';
 import 'data/synced_progress.dart';
 import 'data/training_cloud.dart';
@@ -37,7 +38,8 @@ Future<void> main() async {
   final feel = await feelSettings.load();
   final runs = BlackjackRunStore(preferences);
   final stats = LocalBlackjackStatsRepository(preferences);
-  await Future.wait([runs.load(), stats.load()]);
+  final pokerProgress = PokerBeginnerProgress(preferences);
+  await Future.wait([runs.load(), stats.load(), pokerProgress.load()]);
   final cloud = await SupabaseTraining.configured();
   runApp(
     PokerMindApp(
@@ -53,6 +55,7 @@ Future<void> main() async {
       blackjackFeel: feel,
       saveBlackjackFeel: feelSettings.save,
       blackjackRuns: runs,
+      pokerProgress: pokerProgress,
       blackjackStats: stats,
     ),
   );
@@ -77,6 +80,7 @@ class PokerMindApp extends StatefulWidget {
     this.saveBlackjackFeel,
     this.blackjackRuns,
     this.blackjackStats,
+    this.pokerProgress,
   });
 
   final CountingProgressRepository? progressRepository;
@@ -88,6 +92,7 @@ class PokerMindApp extends StatefulWidget {
   final AccountService? accounts;
   final LeaderboardService? leaderboard;
   final BlackjackSession? blackjackSession;
+  final PokerBeginnerProgress? pokerProgress;
   final int? highRollerBalance;
   final Future<void> Function(int)? saveHighRoller;
   final BlackjackFeedback? blackjackFeedback;
@@ -160,6 +165,7 @@ class _PokerMindAppState extends State<PokerMindApp> {
   );
 
   Widget _poker() => BotTableScreen(
+    beginnerProgress: widget.pokerProgress,
     feedback: widget.blackjackFeedback,
     initialFeel: _feel,
     saveFeel: _saveFeel,

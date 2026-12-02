@@ -1,14 +1,17 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:poker_engine/poker_engine.dart' as engine;
 
+import '../../data/poker_beginner_progress.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../blackjack/blackjack_feedback.dart';
 import '../blackjack/blackjack_table_art.dart';
 import '../navigation/game_exit_dialog.dart';
+import 'bot_table_beginner.dart';
 import 'bot_table_controller.dart';
 import 'bot_table_text.dart';
 import 'poker_pulse_dialog.dart';
@@ -25,6 +28,7 @@ class BotTableScreen extends StatefulWidget {
     this.saveFeel,
     this.trainingBuilder,
     this.pulseSeed,
+    this.beginnerProgress,
   });
 
   final BotTableController Function() createController;
@@ -33,6 +37,7 @@ class BotTableScreen extends StatefulWidget {
   final Future<void> Function(BlackjackFeel)? saveFeel;
   final WidgetBuilder? trainingBuilder;
   final int? pulseSeed;
+  final PokerBeginnerProgress? beginnerProgress;
 
   @override
   State<BotTableScreen> createState() => _BotTableScreenState();
@@ -50,6 +55,12 @@ class _BotTableScreenState extends State<BotTableScreen> {
   bool _showHud = false;
   bool _sizing = false;
   bool _confirmingExit = false;
+  bool _chartOpen = false;
+  bool _reasonOpen = false;
+  late final _beginner = widget.beginnerProgress ?? PokerBeginnerProgress();
+  final _decisions = <engine.BeginnerDecision>[];
+  (int, int)? _strengthSpot;
+  engine.BeginnerStrength? _strength;
   late engine.BotTableView _last;
 
   @override
@@ -77,6 +88,8 @@ class _BotTableScreenState extends State<BotTableScreen> {
   void _onTurn() {
     final view = _controller.view;
     if (view.number != _last.number) {
+      _decisions.clear();
+      _reasonOpen = false;
       _sound(BlackjackCue.deal);
       _buzz(BlackjackBuzz.light);
     } else {
@@ -176,7 +189,46 @@ class _BotTableScreenState extends State<BotTableScreen> {
     if (action.type == engine.ActionType.fold) _sound(BlackjackCue.discard);
     _focus.requestFocus();
     if (_sizing) setState(() => _sizing = false);
+    final decision = engine.PokerBeginner.grade(
+      _controller.view,
+      action,
+      _controller.heroAnalysis!,
+    );
+    _decisions.add(decision);
+    _reasonOpen = false;
+    unawaited(_beginner.record(decision.grade).catchError((Object _) {}));
     _controller.act(action);
+  }
+
+  Future<void> _showChart() async {
+    if (_pulseOpen ||
+        _chartOpen ||
+        !mounted ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    final view = _controller.view;
+    final position = view.seats.first.position ?? engine.TablePosition.button;
+    _chartOpen = true;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => BeginnerChartDialog(position: position),
+    );
+    if (!mounted) return;
+    _chartOpen = false;
+    _focus.requestFocus();
+  }
+
+  engine.BeginnerStrength? _currentStrength(engine.BotTableView view) {
+    final spot = (view.number, view.board.length);
+    if (_strengthSpot != spot) {
+      _strengthSpot = spot;
+      final hole = view.seats.first.hand?.holeCards;
+      _strength = hole == null || hole.length != 2
+          ? null
+          : engine.PokerBeginner.strength(hole, view.board);
+    }
+    return _strength;
   }
 
   void _checkCall() {
@@ -257,6 +309,8 @@ class _BotTableScreenState extends State<BotTableScreen> {
     final root = widget.trainingBuilder != null;
     final table = CallbackShortcuts(
       bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyG, includeRepeats: false):
+            _showChart,
         const SingleActivator(
           LogicalKeyboardKey.keyF,
           includeRepeats: false,
@@ -341,6 +395,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
                     0 => t.botCheck,
                     final int amount => t.botCall(chips(t, amount)),
                   };
+                  final strength = _currentStrength(view);
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -426,6 +481,35 @@ class _BotTableScreenState extends State<BotTableScreen> {
                           ),
                         ),
                       ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                t.pokerBeginnerProgress(
+                                  _beginner.percent,
+                                  _beginner.count,
+                                  engine.PokerBeginner.window,
+                                  engine.PokerBeginner.target,
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppTheme.cardPaper,
+                                ),
+                                maxLines: 2,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _showChart,
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              child: Text(t.pokerBeginnerChartKey),
+                            ),
+                          ],
+                        ),
+                      ),
                       if (_showHud)
                         _Hud(view: view, analysis: _controller.heroAnalysis),
                       Expanded(
@@ -434,6 +518,22 @@ class _BotTableScreenState extends State<BotTableScreen> {
                           heroActionLabel: heroActionLabel,
                         ),
                       ),
+                      if (strength != null)
+                        Text(
+                          beginnerStrengthText(t, strength),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppTheme.cardPaper,
+                            fontSize: 12,
+                          ),
+                        ),
+                      if (_decisions.lastOrNull case final latest?)
+                        BeginnerFeedback(
+                          decision: latest,
+                          expanded: _reasonOpen,
+                          onToggle: () =>
+                              setState(() => _reasonOpen = !_reasonOpen),
+                        ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(10, 3, 10, 9),
                         child: _actions(t, view, heroActionLabel),
@@ -463,25 +563,17 @@ class _BotTableScreenState extends State<BotTableScreen> {
     String? heroActionLabel,
   ) {
     if (view.complete) {
-      final verdict =
-          view.review.reversed
-              .where(
-                (decision) => decision.feedback.code != engine.CoachCode.ok,
-              )
-              .firstOrNull ??
-          view.review.lastOrNull;
       final canDeal = _controller.session.canDeal;
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 5,
         children: [
-          if (verdict != null)
-            Text(
-              feedbackText(t, verdict.feedback.code),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.cardIvory),
-            ),
+          Text(
+            beginnerHandSummary(t, _decisions),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppTheme.cardIvory, fontSize: 12),
+          ),
           _button(
             t.pokerKey(canDeal ? t.botNextHand : t.botRebuy, t.pokerEnter),
             _next,

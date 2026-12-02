@@ -14,6 +14,7 @@ export 'src/holdem.dart';
 export 'src/bot_table.dart';
 export 'src/poker_pulse.dart';
 export 'src/poker_decision_model.dart';
+export 'src/poker_beginner.dart';
 export 'src/bots.dart';
 export 'src/blackjack.dart';
 export 'src/blackjack_bankroll.dart';

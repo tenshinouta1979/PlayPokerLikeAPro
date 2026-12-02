@@ -34,14 +34,30 @@ void main() {
       );
       await tester.pumpAndSettle();
       final call = controller.view.legal!.toCall;
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
+      await tester.pumpAndSettle();
+      expect(find.text('Starting-hand chart'), findsOneWidget);
+      expect(find.text('AKs'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Call $call [C]'));
       await tester.pumpAndSettle();
       expect(controller.view.street, BettingStreet.flop);
       expect(find.widgetWithText(FilledButton, 'Check [C]'), findsOneWidget);
+      expect(find.textContaining('1/100 · Goal 70%'), findsOneWidget);
+      expect(find.byType(Dialog), findsNothing);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
       await tester.pumpAndSettle();
-      expect(find.text('Coach: Checking was free.'), findsOneWidget);
+      final mistake = find.text('Mistake · Try Check · Free to check');
+      expect(mistake, findsOneWidget);
+      expect(find.textContaining('Checking costs nothing'), findsNothing);
+      expect(find.textContaining('2 decisions:'), findsOneWidget);
+      expect(find.textContaining('2/100 · Goal 70%'), findsOneWidget);
+      await tester.tap(mistake);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Checking costs nothing'), findsOneWidget);
+      expect(find.byType(Dialog), findsNothing);
       expect(
         controller.session.history.single.review.last.feedback.code,
         CoachCode.foldWhenCheckAvailable,
@@ -111,7 +127,7 @@ void main() {
               view.targetForPotFraction(.75),
             ),
       );
-      expect(find.textContaining('Coach:'), findsOneWidget);
+      expect(find.textContaining('Good,'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.text('Hand 2'), findsOneWidget);

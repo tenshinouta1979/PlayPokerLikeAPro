@@ -13,12 +13,12 @@ class RangeGrid extends StatefulWidget {
   const RangeGrid({
     super.key,
     required this.selected,
-    required this.onPaint,
+    this.onPaint,
     this.review,
   });
 
   final Set<int> selected;
-  final void Function(Set<int> cells, bool select) onPaint;
+  final void Function(Set<int> cells, bool select)? onPaint;
   final RangeReview? review;
 
   @override
@@ -43,7 +43,7 @@ class _RangeGridState extends State<RangeGrid> {
     _pointer = event.pointer;
     _last = event.localPosition;
     _select = !widget.selected.contains(cell);
-    widget.onPaint({cell}, _select);
+    widget.onPaint?.call({cell}, _select);
   }
 
   void _move(PointerMoveEvent event, double side) {
@@ -60,7 +60,7 @@ class _RangeGridState extends State<RangeGrid> {
         ?_cellAt(start + delta * (step / steps), side),
     };
     _last = _cellAt(end, side) == null ? null : end;
-    if (cells.isNotEmpty) widget.onPaint(cells, _select);
+    if (cells.isNotEmpty) widget.onPaint?.call(cells, _select);
   }
 
   void _end(PointerEvent event) {
@@ -86,7 +86,7 @@ class _RangeGridState extends State<RangeGrid> {
     child: LayoutBuilder(
       builder: (context, constraints) {
         final text = AppLocalizations.of(context);
-        final editable = widget.review == null;
+        final editable = widget.review == null && widget.onPaint != null;
         final side = constraints.maxWidth;
         final matrix = Column(
           children: [
@@ -164,7 +164,7 @@ class _RangeGridState extends State<RangeGrid> {
       button: editable,
       selected: editable ? mark == _Mark.selected : null,
       onTap: editable
-          ? () => widget.onPaint({cell}, !widget.selected.contains(cell))
+          ? () => widget.onPaint?.call({cell}, !widget.selected.contains(cell))
           : null,
       excludeSemantics: true,
       child: DecoratedBox(
