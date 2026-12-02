@@ -127,7 +127,9 @@ void main() {
           await tester.pump();
           expect(
             tester
-                .widget<TextButton>(find.widgetWithText(TextButton, 'Home'))
+                .widget<TextButton>(
+                  find.widgetWithText(TextButton, 'Exit to title'),
+                )
                 .onPressed,
             isNull,
           );
@@ -171,7 +173,10 @@ void main() {
       final net = game.net;
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyH);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
+      expect(find.text('Count Pulse'), findsOneWidget);
+      expect(find.text('Leave this hand?'), findsNothing);
       expect(game.shoe.dealtCards, dealt);
       expect(game.bankroll, bankroll);
       final index = quiz.choices.indexOf(quiz.answer);

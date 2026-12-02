@@ -9,6 +9,7 @@ import 'package:poker_engine/poker_engine.dart';
 import '../../data/blackjack_stats_repository.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import '../navigation/game_exit_dialog.dart';
 import 'blackjack_feedback.dart';
 import 'blackjack_pulse_dialog.dart';
 import 'blackjack_run_labels.dart';
@@ -497,11 +498,14 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
     });
   }
 
-  Future<bool> _leavePractice({bool restart = false}) async {
+  Future<bool> _leavePractice({
+    bool restart = false,
+    bool abandonHand = false,
+  }) async {
     final repo = widget.stats;
     if (_leaving) return false;
     if (!_homeTable || repo == null || _metrics.hands == 0) return mounted;
-    if (_moving || !_game.canBet) return false;
+    if (_moving || (!abandonHand && !_game.canBet)) return false;
     final metrics = _metrics;
     final stamp = _now();
     setState(() {
@@ -564,6 +568,24 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
 
   Future<void> _goToTitle() async {
     if (_moving || !_game.canBet || !await _leavePractice() || !mounted) return;
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _exitShortcut() async {
+    if (_moving || ModalRoute.of(context)?.isCurrent != true) return;
+    if (_game.canBet) return _goToTitle();
+    final text = AppLocalizations.of(context);
+    final confirmed = await confirmGameExit(
+      context,
+      question: text.gameLeaveHand,
+      exitLabel: text.gameExitToTitle,
+    );
+    if (!mounted ||
+        !confirmed ||
+        !await _leavePractice(abandonHand: true) ||
+        !mounted) {
+      return;
+    }
     Navigator.of(context).pop();
   }
 
@@ -785,6 +807,11 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
         : null;
     final table = CallbackShortcuts(
       bindings: {
+        if (widget.showTitleHome)
+          const SingleActivator(
+            LogicalKeyboardKey.escape,
+            includeRepeats: false,
+          ): _exitShortcut,
         const SingleActivator(
           LogicalKeyboardKey.keyH,
           includeRepeats: false,
@@ -865,8 +892,15 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                 ),
               if (widget.showTitleHome)
                 TextButton(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    maximumSize: const Size(88, 44),
+                  ),
                   onPressed: betting ? _goToTitle : null,
-                  child: Text(text.statsHome),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(text.gameExitToTitle),
+                  ),
                 ),
             ],
           ),

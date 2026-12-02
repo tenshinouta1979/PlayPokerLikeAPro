@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/services.dart';
 import 'package:poker_engine/poker_engine.dart';
@@ -7,6 +8,8 @@ import 'package:poker_engine/poker_engine.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../blackjack/blackjack_table_art.dart';
+import 'close_game_window.dart';
+import 'game_exit_dialog.dart';
 
 enum TitleGame { blackjack, poker }
 
@@ -61,12 +64,38 @@ class _GameTitleScreenState extends State<GameTitleScreen> {
     }
   }
 
+  Future<void> _exit() async {
+    if (_opening || ModalRoute.of(context)?.isCurrent != true) return;
+    _opening = true;
+    try {
+      final t = AppLocalizations.of(context);
+      final confirmed = await confirmGameExit(
+        context,
+        question: t.titleExitQuestion,
+        exitLabel: t.titleExit,
+      );
+      if (!mounted || !confirmed) return;
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        await SystemNavigator.pop();
+        return;
+      }
+      if (kIsWeb) closeGameWindow();
+      await Navigator.of(
+        context,
+      ).push<void>(MaterialPageRoute(builder: (_) => const _FarewellScreen()));
+    } finally {
+      _opening = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final reduce = MediaQuery.disableAnimationsOf(context);
     return CallbackShortcuts(
       bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape, includeRepeats: false):
+            _exit,
         const SingleActivator(
           LogicalKeyboardKey.digit1,
           includeRepeats: false,
@@ -244,6 +273,20 @@ class _GameTitleScreenState extends State<GameTitleScreen> {
                               ],
                             ),
                           ),
+                          const SizedBox(height: 16),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppTheme.cardPaper,
+                              side: const BorderSide(color: AppTheme.cardBrass),
+                              shape: const BeveledRectangleBorder(
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(7),
+                                ),
+                              ),
+                            ),
+                            onPressed: _exit,
+                            child: Text(t.titleExit),
+                          ),
                         ],
                       ),
                     ),
@@ -276,6 +319,52 @@ class _GameTitleScreenState extends State<GameTitleScreen> {
         );
       },
       child: child,
+    );
+  }
+}
+
+class _FarewellScreen extends StatelessWidget {
+  const _FarewellScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return Scaffold(
+      body: DecoratedBox(
+        decoration: const BoxDecoration(gradient: AppTheme.tableBackdrop),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const ExcludeSemantics(child: _TitleCrest()),
+                  const SizedBox(height: 12),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      t.titleFarewell,
+                      textAlign: TextAlign.center,
+                      style: AppTheme.display.copyWith(
+                        color: AppTheme.cardIvory,
+                        fontSize: 40,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    autofocus: true,
+                    style: forgedButtonStyle(prominent: true, enabled: true),
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(t.titleBack),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
