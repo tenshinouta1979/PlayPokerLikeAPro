@@ -18,6 +18,8 @@ import 'features/bot_table/bot_table_screen.dart';
 import 'features/counting/counting_controller.dart';
 import 'features/counting/counting_progress.dart';
 import 'features/equity/equity_controller.dart';
+import 'features/navigation/browser_history_stub.dart'
+    if (dart.library.js_interop) 'features/navigation/browser_history_web.dart';
 import 'features/navigation/game_title_screen.dart';
 import 'features/navigation/training_shell.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -25,6 +27,7 @@ import 'theme/app_theme.dart';
 import 'theme/web_viewport.dart';
 
 Future<void> main() async {
+  disableBrowserHistory();
   WidgetsFlutterBinding.ensureInitialized();
   final preferences = SharedPreferencesAsync();
   final local = LocalCountingProgressRepository(preferences);

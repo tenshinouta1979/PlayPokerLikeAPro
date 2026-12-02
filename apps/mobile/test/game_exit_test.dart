@@ -128,4 +128,19 @@ void main() {
     expect(find.text('Choose your game'), findsOneWidget);
     expect(find.text('Thanks for playing'), findsNothing);
   });
+
+  testWidgets('Navigator back returns from a table to the game picker', (
+    tester,
+  ) async {
+    await _pumpTitle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+    await tester.pumpAndSettle();
+    expect(find.text('1-Deck Rookie Table'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Choose your game'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.pumpAndSettle();
+    expect(find.text('Poker · Hold’em'), findsOneWidget);
+  });
 }
