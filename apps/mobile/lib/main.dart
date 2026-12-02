@@ -18,12 +18,16 @@ import 'features/bot_table/bot_table_screen.dart';
 import 'features/counting/counting_controller.dart';
 import 'features/counting/counting_progress.dart';
 import 'features/equity/equity_controller.dart';
+import 'features/navigation/browser_history_stub.dart'
+    if (dart.library.js_interop) 'features/navigation/browser_history_web.dart';
+import 'features/navigation/game_title_screen.dart';
 import 'features/navigation/training_shell.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'theme/app_theme.dart';
 import 'theme/web_viewport.dart';
 
 Future<void> main() async {
+  disableBrowserHistory();
   WidgetsFlutterBinding.ensureInitialized();
   final preferences = SharedPreferencesAsync();
   final local = LocalCountingProgressRepository(preferences);
@@ -54,7 +58,7 @@ Future<void> main() async {
   );
 }
 
-class PokerMindApp extends StatelessWidget {
+class PokerMindApp extends StatefulWidget {
   const PokerMindApp({
     super.key,
     this.progressRepository,
@@ -93,6 +97,85 @@ class PokerMindApp extends StatelessWidget {
   final BlackjackStatsRepository? blackjackStats;
 
   @override
+  State<PokerMindApp> createState() => _PokerMindAppState();
+}
+
+class _PokerMindAppState extends State<PokerMindApp> {
+  late var _feel = widget.blackjackFeel;
+  late var _bankroll = widget.highRollerBalance;
+
+  Future<void> _saveFeel(BlackjackFeel feel) async {
+    _feel = feel;
+    await widget.saveBlackjackFeel?.call(feel);
+  }
+
+  Future<void> _saveBankroll(int balance) async {
+    _bankroll = balance;
+    await widget.saveHighRoller?.call(balance);
+  }
+
+  Future<void> _openGame(BuildContext context, TitleGame game) async {
+    final feedback = widget.blackjackFeedback;
+    feedback?.activate();
+    if (_feel.sound) feedback?.play(BlackjackCue.flip);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 230);
+    await Navigator.of(context).push<void>(
+      PageRouteBuilder<void>(
+        transitionDuration: duration,
+        reverseTransitionDuration: duration,
+        pageBuilder: (_, _, _) => switch (game) {
+          TitleGame.blackjack => _blackjack(),
+          TitleGame.poker => _poker(),
+        },
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+      ),
+    );
+  }
+
+  Widget _blackjack() => BlackjackScreen(
+    session: widget.blackjackSession,
+    highRollerBalance: _bankroll,
+    saveHighRoller: _saveBankroll,
+    feedback: widget.blackjackFeedback,
+    initialFeel: _feel,
+    saveFeel: _saveFeel,
+    stats: widget.blackjackStats,
+    now: widget.clock,
+    bestRun: () => widget.blackjackRuns?.best ?? 0,
+    showTitleHome: true,
+    runBuilder: switch (widget.blackjackRuns) {
+      final store? => (feel) => BlackjackRunScreen(
+        store: store,
+        feel: feel,
+        feedback: widget.blackjackFeedback,
+        saveFeel: _saveFeel,
+        stats: widget.blackjackStats,
+        now: widget.clock,
+      ),
+      null => null,
+    },
+  );
+
+  Widget _poker() => BotTableScreen(
+    feedback: widget.blackjackFeedback,
+    initialFeel: _feel,
+    saveFeel: _saveFeel,
+    trainingBuilder: (_) => TrainingShell(
+      repository: widget.progressRepository,
+      clock: widget.clock,
+      sessionFactory: widget.sessionFactory,
+      equityPuzzleFactory: widget.equityPuzzleFactory,
+      effect: widget.countingEffect,
+      daily: widget.daily,
+      accounts: widget.accounts,
+      leaderboard: widget.leaderboard,
+    ),
+  );
+
+  @override
   Widget build(BuildContext context) {
     return MaterialApp(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
@@ -100,42 +183,7 @@ class PokerMindApp extends StatelessWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       theme: AppTheme.dark,
       builder: kIsWeb ? (context, child) => WebViewport(child: child!) : null,
-      home: BlackjackScreen(
-        session: blackjackSession,
-        highRollerBalance: highRollerBalance,
-        saveHighRoller: saveHighRoller,
-        feedback: blackjackFeedback,
-        initialFeel: blackjackFeel,
-        saveFeel: saveBlackjackFeel,
-        stats: blackjackStats,
-        now: clock,
-        bestRun: () => blackjackRuns?.best ?? 0,
-        runBuilder: blackjackRuns == null
-            ? null
-            : (feel) => BlackjackRunScreen(
-                store: blackjackRuns!,
-                feel: feel,
-                feedback: blackjackFeedback,
-                saveFeel: saveBlackjackFeel,
-                stats: blackjackStats,
-                now: clock,
-              ),
-        pokerBuilder: (feel) => BotTableScreen(
-          feedback: blackjackFeedback,
-          initialFeel: feel,
-          saveFeel: saveBlackjackFeel,
-          trainingBuilder: (_) => TrainingShell(
-            repository: progressRepository,
-            clock: clock,
-            sessionFactory: sessionFactory,
-            equityPuzzleFactory: equityPuzzleFactory,
-            effect: countingEffect,
-            daily: daily,
-            accounts: accounts,
-            leaderboard: leaderboard,
-          ),
-        ),
-      ),
+      home: GameTitleScreen(onSelect: _openGame),
     );
   }
 }

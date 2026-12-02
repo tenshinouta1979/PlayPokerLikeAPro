@@ -117,7 +117,6 @@ class _BlackjackRunScreenState extends State<BlackjackRunScreen> {
               _feel = feel;
               await widget.saveFeel?.call(feel);
             },
-            pokerBuilder: (_) => const SizedBox.shrink(),
           ),
         ),
         transitionsBuilder: (_, animation, _, child) =>

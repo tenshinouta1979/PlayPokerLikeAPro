@@ -9,6 +9,7 @@ import 'package:poker_engine/poker_engine.dart';
 import '../../data/blackjack_stats_repository.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import '../navigation/game_exit_dialog.dart';
 import 'blackjack_feedback.dart';
 import 'blackjack_pulse_dialog.dart';
 import 'blackjack_run_labels.dart';
@@ -47,7 +48,7 @@ class BlackjackScreen extends StatefulWidget {
     this.scoredDaily = false,
     this.now,
     this.bestRun,
-    required this.pokerBuilder,
+    this.showTitleHome = false,
   });
 
   final BlackjackSession? session;
@@ -67,7 +68,7 @@ class BlackjackScreen extends StatefulWidget {
   final bool scoredDaily;
   final DateTime Function()? now;
   final int Function()? bestRun;
-  final Widget Function(BlackjackFeel) pokerBuilder;
+  final bool showTitleHome;
 
   @override
   State<BlackjackScreen> createState() => _BlackjackScreenState();
@@ -497,11 +498,14 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
     });
   }
 
-  Future<bool> _leavePractice({bool restart = false}) async {
+  Future<bool> _leavePractice({
+    bool restart = false,
+    bool abandonHand = false,
+  }) async {
     final repo = widget.stats;
     if (_leaving) return false;
     if (!_homeTable || repo == null || _metrics.hands == 0) return mounted;
-    if (_moving || !_game.canBet) return false;
+    if (_moving || (!abandonHand && !_game.canBet)) return false;
     final metrics = _metrics;
     final stamp = _now();
     setState(() {
@@ -551,7 +555,6 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
           feedback: widget.feedback,
           initialFeel: _feel,
           saveFeel: widget.saveFeel,
-          pokerBuilder: widget.pokerBuilder,
         ),
       ),
     );
@@ -561,6 +564,29 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
       _leaving = false;
     });
     _focus.requestFocus();
+  }
+
+  Future<void> _goToTitle() async {
+    if (_moving || !_game.canBet || !await _leavePractice() || !mounted) return;
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _exitShortcut() async {
+    if (_moving || ModalRoute.of(context)?.isCurrent != true) return;
+    if (_game.canBet) return _goToTitle();
+    final text = AppLocalizations.of(context);
+    final confirmed = await confirmGameExit(
+      context,
+      question: text.gameLeaveHand,
+      exitLabel: text.gameExitToTitle,
+    );
+    if (!mounted ||
+        !confirmed ||
+        !await _leavePractice(abandonHand: true) ||
+        !mounted) {
+      return;
+    }
+    Navigator.of(context).pop();
   }
 
   Future<void> _openStats() async {
@@ -781,6 +807,11 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
         : null;
     final table = CallbackShortcuts(
       bindings: {
+        if (widget.showTitleHome)
+          const SingleActivator(
+            LogicalKeyboardKey.escape,
+            includeRepeats: false,
+          ): _exitShortcut,
         const SingleActivator(
           LogicalKeyboardKey.keyH,
           includeRepeats: false,
@@ -811,6 +842,7 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
           appBar: AppBar(
             backgroundColor: AppTheme.tableShadow,
             toolbarHeight: 44,
+            automaticallyImplyLeading: !widget.showTitleHome,
             leading: daily == null
                 ? null
                 : BackButton(
@@ -858,24 +890,17 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                       : null,
                   child: Text(text.runStart),
                 ),
-              if (_homeTable)
+              if (widget.showTitleHome)
                 TextButton(
-                  onPressed: !betting
-                      ? null
-                      : () async {
-                          if (!await _leavePractice() || !mounted) return;
-                          final feel = await Navigator.of(this.context)
-                              .push<BlackjackFeel>(
-                                MaterialPageRoute(
-                                  builder: (_) => widget.pokerBuilder(_feel),
-                                ),
-                              );
-                          if (mounted) {
-                            if (feel != null) setState(() => _feel = feel);
-                            _focus.requestFocus();
-                          }
-                        },
-                  child: Text(text.bjPoker),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    maximumSize: const Size(88, 44),
+                  ),
+                  onPressed: betting ? _goToTitle : null,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(text.gameExitToTitle),
+                  ),
                 ),
             ],
           ),
@@ -1412,11 +1437,14 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
         ),
       ),
     );
-    if (daily == null) return table;
+    if (daily == null && !widget.showTitleHome) return table;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && betting) {
+        if (didPop || !betting) return;
+        if (widget.showTitleHome) {
+          unawaited(_goToTitle());
+        } else {
           unawaited(_finishDaily(complete: false));
         }
       },

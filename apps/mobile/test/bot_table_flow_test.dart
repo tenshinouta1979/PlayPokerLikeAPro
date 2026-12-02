@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -359,19 +360,93 @@ void main() {
     );
   }
 
-  testWidgets('Poker opens directly to Hold’em and can switch back', (
+  testWidgets('Only the last hovered or keyboard-focused title card lifts', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const PokerMindApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Poker'));
+    final blackjack = find.text('Blackjack');
+    final poker = find.text('Poker');
+    final blackjackCenter = tester.getCenter(blackjack);
+    final pokerCenter = tester.getCenter(poker);
+    void expectActive(Finder? active) {
+      for (final card in [blackjack, poker]) {
+        final face = tester.widget<AnimatedContainer>(
+          find.ancestor(of: card, matching: find.byType(AnimatedContainer)),
+        );
+        final shape =
+            (face.decoration! as ShapeDecoration).shape as OutlinedBorder;
+        expect(
+          shape.side.color,
+          card == active ? AppTheme.cardIvory : AppTheme.cardInk,
+        );
+        expect(
+          face.transform!.getTranslation().y,
+          card == active ? lessThan(0) : 0,
+        );
+      }
+    }
+
+    expectActive(null);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(10, 10));
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(pokerCenter);
+    await tester.pumpAndSettle();
+    expectActive(poker);
+    await mouse.moveTo(blackjackCenter);
+    await tester.pumpAndSettle();
+    expectActive(blackjack);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expectActive(poker);
+    await mouse.moveTo(blackjackCenter + const Offset(1, 0));
+    await tester.pumpAndSettle();
+    expectActive(blackjack);
+    await mouse.moveTo(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expectActive(null);
+  });
+
+  testWidgets('Title opens Hold’em by key and Blackjack by Enter', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const PokerMindApp());
+    await tester.pumpAndSettle();
+    expect(find.text('PokerMind Pro'), findsOneWidget);
+    expect(find.text('Blackjack'), findsOneWidget);
+    expect(find.text('Poker'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
     await tester.pumpAndSettle();
     expect(find.text('Poker · Hold’em'), findsOneWidget);
     expect(find.text('Hand 1'), findsOneWidget);
     expect(find.text('Training roadmap'), findsNothing);
-    await tester.tap(find.text('Blackjack'));
+    await tester.tap(find.text('Exit to title'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose your game'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Leave this hand?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hand 1'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Exit to title'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose your game'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('1-Deck Rookie Table'), findsOneWidget);
+    await tester.tap(find.text('Exit to title'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
     await tester.pumpAndSettle();
     expect(find.text('1-Deck Rookie Table'), findsOneWidget);
   });

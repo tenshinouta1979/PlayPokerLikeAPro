@@ -8,6 +8,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../blackjack/blackjack_feedback.dart';
 import '../blackjack/blackjack_table_art.dart';
+import '../navigation/game_exit_dialog.dart';
 import 'bot_table_controller.dart';
 import 'bot_table_text.dart';
 import 'poker_pulse_dialog.dart';
@@ -48,6 +49,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
   bool _fastPulse = false;
   bool _showHud = false;
   bool _sizing = false;
+  bool _confirmingExit = false;
   late engine.BotTableView _last;
 
   @override
@@ -98,7 +100,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
   }
 
   void _maybePulse() {
-    if (_pulseOpen || !_controller.ready) {
+    if (_pulseOpen || _confirmingExit || !_controller.ready) {
       return;
     }
     final pulse = _pulses.atDecision(_controller.view);
@@ -223,6 +225,32 @@ class _BotTableScreenState extends State<BotTableScreen> {
     _controller.next(rebuy: rebuy || !session.canDeal);
   }
 
+  Future<void> _escape({required bool root}) async {
+    if (_pulseOpen ||
+        _confirmingExit ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    if (_sizing) {
+      setState(() => _sizing = false);
+      return;
+    }
+    if (!root) return;
+    if (!_controller.view.complete) {
+      final t = AppLocalizations.of(context);
+      _confirmingExit = true;
+      final confirmed = await confirmGameExit(
+        context,
+        question: t.gameLeaveHand,
+        exitLabel: t.gameExitToTitle,
+      );
+      if (!mounted) return;
+      setState(() => _confirmingExit = false);
+      if (!confirmed) return;
+    }
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
@@ -241,9 +269,8 @@ class _BotTableScreenState extends State<BotTableScreen> {
         const SingleActivator(
           LogicalKeyboardKey.escape,
           includeRepeats: false,
-        ): () {
-          if (_sizing && !_pulseOpen) setState(() => _sizing = false);
-        },
+        ): () =>
+            _escape(root: root),
         const SingleActivator(
           LogicalKeyboardKey.digit1,
           includeRepeats: false,
@@ -294,9 +321,9 @@ class _BotTableScreenState extends State<BotTableScreen> {
               if (root)
                 TextButton(
                   onPressed: () {
-                    if (!_pulseOpen) Navigator.pop(context, _feel);
+                    if (!_pulseOpen) Navigator.pop(context);
                   },
-                  child: Text(t.pokerBlackjack),
+                  child: Text(t.gameExitToTitle),
                 ),
             ],
           ),
@@ -424,7 +451,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) Navigator.pop(context, _feel);
+        if (!didPop && !_pulseOpen) Navigator.pop(context);
       },
       child: table,
     );
