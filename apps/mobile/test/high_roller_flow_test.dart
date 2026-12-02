@@ -29,7 +29,6 @@ Widget _app({
     highRollerSession: game,
     pulseSeed: pulseSeed,
     saveHighRoller: save,
-    pokerBuilder: (_) => const SizedBox.shrink(),
   ),
 );
 

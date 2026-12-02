@@ -40,7 +40,7 @@ flutter pub get
 flutter run -d chrome
 ```
 
-No Supabase setup is needed to play Blackjack or Hold’em. Use **Poker** or **Blackjack** in the top bar to switch games. Progress in the browser is specific to the browser profile and site
+No Supabase setup is needed to play Blackjack or Hold’em. Choose **Blackjack** (1) or **Poker** (2) on the title screen; **Home** returns to game selection. Progress in the browser is specific to the browser profile and site
 origin; changing the hostname or port uses separate storage.
 
 ### Build and deploy the web app
@@ -74,7 +74,7 @@ to visitors.
 
 ## Blackjack: Rookie, Casino Floor, and Odds & Sharp Play
 
-- The app opens at the table. Choose a virtual chip bet and **Deal** (Enter), then **Hit** (H), **Stand** (S), **Double** (D), or **Split** (P). The local $1,000 practice bankroll has no hearts, account requirement, or ranking and resets on reload. Start a new bankroll if you cannot afford the $10 minimum.
+- Choose **Blackjack** on the title screen to open the table. Choose a virtual chip bet and **Deal** (Enter), then **Hit** (H), **Stand** (S), **Double** (D), or **Split** (P). The local $1,000 practice bankroll has no hearts, account requirement, or ranking and resets on reload. Start a new bankroll if you cannot afford the $10 minimum.
 - The dealer stands on all 17s, including soft 17. A two-card blackjack pays 3:2, regular wins pay 1:1, and equal totals push unless only one side has a natural. No insurance or surrender.
 - Split matching ranks once, with an equal additional wager. Split aces receive one card each; 21 after any split pays 1:1. Double on any two-card hand (including non-ace splits) with sufficient chips; take one card, then stand. All wagers and payouts use integer cents.
 - At 75% penetration, finish the active hand, then reshuffle before the next deal. If a draw cannot be completed because the shoe is empty, return all wagers. Hi-Lo, aces and ten-value counts include exposed cards only; the dealer hole card counts once revealed. Remaining decks use the physical shoe size divided by 52, and true count divides the running count by that number.

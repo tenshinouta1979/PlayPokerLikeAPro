@@ -294,9 +294,9 @@ class _BotTableScreenState extends State<BotTableScreen> {
               if (root)
                 TextButton(
                   onPressed: () {
-                    if (!_pulseOpen) Navigator.pop(context, _feel);
+                    if (!_pulseOpen) Navigator.pop(context);
                   },
-                  child: Text(t.pokerBlackjack),
+                  child: Text(t.statsHome),
                 ),
             ],
           ),
@@ -424,7 +424,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) Navigator.pop(context, _feel);
+        if (!didPop && !_pulseOpen) Navigator.pop(context);
       },
       child: table,
     );

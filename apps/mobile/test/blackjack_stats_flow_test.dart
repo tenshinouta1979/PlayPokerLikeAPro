@@ -5,6 +5,8 @@ import 'package:poker_mind_pro/data/blackjack_stats_repository.dart';
 import 'package:poker_mind_pro/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'game_navigation.dart';
+
 class _Preferences implements SharedPreferencesAsync {
   final _values = <String, String>{};
 
@@ -36,7 +38,7 @@ void main() {
         blackjackSession: BlackjackSession(shoe: BlackjackShoe(seed: 8)),
       ),
     );
-    await tester.pumpAndSettle();
+    await openBlackjack(tester);
 
     Future<void> play({bool daily = false}) async {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);

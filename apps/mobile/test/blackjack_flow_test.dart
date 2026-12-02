@@ -11,6 +11,8 @@ import 'package:poker_mind_pro/main.dart';
 import 'package:poker_mind_pro/l10n/generated/app_localizations.dart';
 import 'package:poker_mind_pro/theme/app_theme.dart';
 
+import 'game_navigation.dart';
+
 void main() {
   testWidgets(
     'Sharp pulse resumes the same decision and pays a legal deviation',
@@ -42,11 +44,7 @@ void main() {
         MaterialApp(
           theme: AppTheme.dark,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: BlackjackScreen(
-            sharpSession: game,
-            pulseSeed: seed,
-            pokerBuilder: (_) => const SizedBox.shrink(),
-          ),
+          home: BlackjackScreen(sharpSession: game, pulseSeed: seed),
         ),
       );
       await tester.pumpAndSettle();
@@ -118,7 +116,7 @@ void main() {
             session: game,
             pulseSeed: 7,
             feedback: feedback,
-            pokerBuilder: (_) => const SizedBox.shrink(),
+            showTitleHome: true,
           ),
         ),
       );
@@ -129,7 +127,7 @@ void main() {
           await tester.pump();
           expect(
             tester
-                .widget<TextButton>(find.widgetWithText(TextButton, 'Poker'))
+                .widget<TextButton>(find.widgetWithText(TextButton, 'Home'))
                 .onPressed,
             isNull,
           );
@@ -246,6 +244,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(feedback.cues, isEmpty);
     expect(feedback.activations, 0);
+    await openBlackjack(tester);
+    expect(feedback.cues, [BlackjackCue.flip]);
+    expect(feedback.activations, 1);
+    feedback.cues.clear();
 
     Future<void> toggle(String label) async {
       await tester.tap(find.byTooltip('Table feedback'));
@@ -270,7 +272,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(const PokerMindApp());
-    await tester.pumpAndSettle();
+    await openBlackjack(tester);
     await tester.tap(find.text('1-Deck Rookie Table'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('4-Deck Casino Floor'));
@@ -330,7 +332,7 @@ void main() {
       ),
     );
     await tester.pumpWidget(PokerMindApp(blackjackSession: session));
-    await tester.pumpAndSettle();
+    await openBlackjack(tester);
     expect(find.text('1-Deck Rookie Table'), findsOneWidget);
     expect(find.text('Training roadmap'), findsNothing);
     await tester.tap(find.text(r'$25'));
@@ -391,7 +393,7 @@ void main() {
       ),
     );
     await tester.pumpWidget(PokerMindApp(blackjackSession: session));
-    await tester.pumpAndSettle();
+    await openBlackjack(tester);
     await tester.tap(find.text('Deal [Enter]'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();

@@ -5,6 +5,8 @@ import 'package:poker_mind_pro/data/blackjack_run_store.dart';
 import 'package:poker_mind_pro/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'game_navigation.dart';
+
 class _Preferences implements SharedPreferencesAsync {
   final values = <String, String>{};
 
@@ -30,7 +32,7 @@ void main() {
     final run = BlackjackRun(100, short: true);
     final store = BlackjackRunStore(preferences)..run = run;
     await tester.pumpWidget(PokerMindApp(blackjackRuns: store));
-    await tester.pumpAndSettle();
+    await openBlackjack(tester);
     expect(find.text('Practice'), findsOneWidget);
     await tester.tap(find.text('Start Run'));
     await tester.pumpAndSettle();

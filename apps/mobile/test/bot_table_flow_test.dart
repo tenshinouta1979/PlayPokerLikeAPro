@@ -359,19 +359,30 @@ void main() {
     );
   }
 
-  testWidgets('Poker opens directly to Hold’em and can switch back', (
+  testWidgets('Title opens Hold’em by key and Blackjack by Enter', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const PokerMindApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Poker'));
+    expect(find.text('PokerMind Pro'), findsOneWidget);
+    expect(find.text('Blackjack'), findsOneWidget);
+    expect(find.text('Poker'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
     await tester.pumpAndSettle();
     expect(find.text('Poker · Hold’em'), findsOneWidget);
     expect(find.text('Hand 1'), findsOneWidget);
     expect(find.text('Training roadmap'), findsNothing);
-    await tester.tap(find.text('Blackjack'));
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose your game'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('1-Deck Rookie Table'), findsOneWidget);
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
     await tester.pumpAndSettle();
     expect(find.text('1-Deck Rookie Table'), findsOneWidget);
   });
