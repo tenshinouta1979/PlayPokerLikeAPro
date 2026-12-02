@@ -7,6 +7,7 @@ Future<bool> confirmGameExit(
   BuildContext context, {
   required String question,
   required String exitLabel,
+  VoidCallback? onConfirmed,
 }) async {
   final t = AppLocalizations.of(context);
   return await showDialog<bool>(
@@ -24,7 +25,10 @@ Future<bool> confirmGameExit(
               child: Text(t.runCancel),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () {
+                onConfirmed?.call();
+                Navigator.pop(context, true);
+              },
               child: Text(exitLabel),
             ),
           ],

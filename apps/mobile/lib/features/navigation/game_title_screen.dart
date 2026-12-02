@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/services.dart';
 import 'package:poker_engine/poker_engine.dart';
@@ -8,15 +7,20 @@ import 'package:poker_engine/poker_engine.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../blackjack/blackjack_table_art.dart';
-import 'close_game_window.dart';
 import 'game_exit_dialog.dart';
+import 'game_termination.dart';
 
 enum TitleGame { blackjack, poker }
 
 class GameTitleScreen extends StatefulWidget {
-  const GameTitleScreen({super.key, required this.onSelect});
+  const GameTitleScreen({
+    super.key,
+    required this.onSelect,
+    this.requestTermination = requestGameTermination,
+  });
 
   final Future<void> Function(BuildContext, TitleGame) onSelect;
+  final Future<bool> Function() requestTermination;
 
   @override
   State<GameTitleScreen> createState() => _GameTitleScreenState();
@@ -69,17 +73,15 @@ class _GameTitleScreenState extends State<GameTitleScreen> {
     _opening = true;
     try {
       final t = AppLocalizations.of(context);
+      Future<bool>? termination;
       final confirmed = await confirmGameExit(
         context,
         question: t.titleExitQuestion,
         exitLabel: t.titleExit,
+        onConfirmed: () => termination ??= widget.requestTermination(),
       );
-      if (!mounted || !confirmed) return;
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-        await SystemNavigator.pop();
-        return;
-      }
-      if (kIsWeb) closeGameWindow();
+      final result = termination;
+      if (!confirmed || result == null || await result || !mounted) return;
       await Navigator.of(
         context,
       ).push<void>(MaterialPageRoute(builder: (_) => const _FarewellScreen()));

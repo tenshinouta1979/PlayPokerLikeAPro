@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:poker_engine/poker_engine.dart';
+import 'package:poker_mind_pro/features/navigation/game_title_screen.dart';
+import 'package:poker_mind_pro/l10n/generated/app_localizations.dart';
 import 'package:poker_mind_pro/main.dart';
+import 'package:poker_mind_pro/theme/app_theme.dart';
 
-Future<void> _pumpTitle(WidgetTester tester, {PokerMindApp? app}) async {
+Future<void> _pumpTitle(WidgetTester tester, {Widget? app}) async {
   await tester.binding.setSurfaceSize(const Size(390, 844));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(app ?? const PokerMindApp());
@@ -13,9 +18,24 @@ Future<void> _pumpTitle(WidgetTester tester, {PokerMindApp? app}) async {
 
 void main() {
   testWidgets(
-    'Title exit can be canceled and farewell can return to title',
+    'Only confirmed exit requests termination, with farewell if blocked',
     (tester) async {
-      await _pumpTitle(tester);
+      final termination = Completer<bool>();
+      var requests = 0;
+      await _pumpTitle(
+        tester,
+        app: MaterialApp(
+          theme: AppTheme.dark,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: GameTitleScreen(
+            onSelect: (_, _) async {},
+            requestTermination: () {
+              requests++;
+              return termination.future;
+            },
+          ),
+        ),
+      );
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.text('Exit PokerMind Pro?'), findsOneWidget);
@@ -23,6 +43,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Choose your game'), findsOneWidget);
       expect(find.text('Thanks for playing'), findsNothing);
+      expect(requests, 0);
 
       final exit = find.widgetWithText(OutlinedButton, 'Exit');
       await tester.ensureVisible(exit);
@@ -30,12 +51,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Exit'));
       await tester.pumpAndSettle();
+      expect(requests, 1);
+      expect(find.text('Thanks for playing'), findsNothing);
+      termination.complete(false);
+      await tester.pumpAndSettle();
       expect(find.text('Thanks for playing'), findsOneWidget);
       await tester.tap(find.text('Back to title'));
       await tester.pumpAndSettle();
       expect(find.text('Choose your game'), findsOneWidget);
     },
-    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
   );
 
   testWidgets(
