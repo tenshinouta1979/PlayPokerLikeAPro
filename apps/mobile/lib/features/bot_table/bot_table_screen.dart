@@ -57,7 +57,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
   bool _confirmingExit = false;
   bool _chartOpen = false;
   late final _beginner = widget.beginnerProgress ?? PokerBeginnerProgress();
-  final _decisions = <engine.BeginnerDecision>[];
+  final _decisions = <StreetDecision>[];
   (int, int)? _strengthSpot;
   engine.BeginnerStrength? _strength;
   late engine.BotTableView _last;
@@ -187,12 +187,13 @@ class _BotTableScreenState extends State<BotTableScreen> {
     if (action.type == engine.ActionType.fold) _sound(BlackjackCue.discard);
     _focus.requestFocus();
     if (_sizing) setState(() => _sizing = false);
+    final view = _controller.view;
     final decision = engine.PokerBeginner.grade(
-      _controller.view,
+      view,
       action,
       _controller.heroAnalysis!,
     );
-    _decisions.add(decision);
+    _decisions.add((street: view.street, decision: decision));
     unawaited(_beginner.record(decision.grade).catchError((Object _) {}));
     _controller.act(action);
   }
@@ -393,7 +394,7 @@ class _BotTableScreenState extends State<BotTableScreen> {
                     final int amount => t.botCall(chips(t, amount)),
                   };
                   final strength = _currentStrength(view);
-                  return Column(
+                  final content = Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Padding(
@@ -535,6 +536,12 @@ class _BotTableScreenState extends State<BotTableScreen> {
                         child: _actions(t, view, heroActionLabel),
                       ),
                     ],
+                  );
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 770),
+                      child: content,
+                    ),
                   );
                 },
               ),
@@ -711,7 +718,7 @@ class _Stage extends StatelessWidget {
   });
   final String? heroActionLabel;
   final engine.BotTableView view;
-  final engine.BeginnerDecision? decision;
+  final StreetDecision? decision;
   final String? summary;
 
   static const seats = [
@@ -739,6 +746,7 @@ class _Stage extends StatelessWidget {
       decoration: const BoxDecoration(gradient: AppTheme.tableStage),
       child: RepaintBoundary(
         child: CustomPaint(
+          key: const ValueKey('poker-stage'),
           painter: const StageMural(),
           child: LayoutBuilder(
             builder: (context, bounds) {
@@ -947,6 +955,7 @@ class _Stage extends StatelessWidget {
                       key: const ValueKey('poker-coach'),
                       decision: decision,
                       summary: summary,
+                      street: view.street,
                     ),
                   ),
                 ],

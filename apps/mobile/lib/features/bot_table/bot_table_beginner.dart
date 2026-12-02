@@ -32,12 +32,11 @@ String beginnerStrengthText(AppLocalizations t, BeginnerStrength strength) {
   };
 }
 
-String beginnerHandSummary(
-  AppLocalizations t,
-  List<BeginnerDecision> decisions,
-) {
+typedef StreetDecision = ({BettingStreet street, BeginnerDecision decision});
+
+String beginnerHandSummary(AppLocalizations t, List<StreetDecision> decisions) {
   int count(BeginnerGrade grade) =>
-      decisions.where((d) => d.grade == grade).length;
+      decisions.where((d) => d.decision.grade == grade).length;
   return t.pokerBeginnerSummary(
     decisions.length,
     count(BeginnerGrade.good),
@@ -51,10 +50,12 @@ class BeginnerFeedback extends StatelessWidget {
     super.key,
     required this.decision,
     required this.summary,
+    required this.street,
   });
 
-  final BeginnerDecision? decision;
+  final StreetDecision? decision;
   final String? summary;
+  final BettingStreet street;
 
   String _betterAction(AppLocalizations t, BeginnerDecision decision) =>
       switch (decision.betterAction) {
@@ -86,7 +87,11 @@ class BeginnerFeedback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final latest = decision;
+    final latest = decision?.decision;
+    final oldStreet =
+        decision != null &&
+        street != BettingStreet.complete &&
+        decision!.street != street;
     final (label, icon, color) = switch (latest?.grade) {
       BeginnerGrade.good => (
         t.pokerBeginnerGood,
@@ -102,9 +107,12 @@ class BeginnerFeedback extends StatelessWidget {
       null => (t.pokerBeginnerHandSummary, Icons.list_alt, AppTheme.cardPaper),
     };
     final detail = summary;
-    final headline = latest == null
+    final headline = oldStreet
+        ? t.pokerBeginnerNewStreet(streetName(t, street))
+        : latest == null
         ? label
         : t.pokerBeginnerBestAction(_betterAction(t, latest));
+    final badgeColor = oldStreet ? AppTheme.steel : color;
     return IgnorePointer(
       child: AnimatedSwitcher(
         duration: MediaQuery.disableAnimationsOf(context)
@@ -113,7 +121,7 @@ class BeginnerFeedback extends StatelessWidget {
         child: latest == null && detail == null
             ? const SizedBox.expand()
             : Semantics(
-                key: ValueKey((latest, detail)),
+                key: ValueKey((decision, oldStreet ? street : null, detail)),
                 liveRegion: true,
                 child: BannerPlate(
                   fill: AppTheme.tableShadow,
@@ -130,7 +138,7 @@ class BeginnerFeedback extends StatelessWidget {
                             if (latest != null)
                               DecoratedBox(
                                 decoration: BoxDecoration(
-                                  color: color.withValues(alpha: .13),
+                                  color: badgeColor.withValues(alpha: .13),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Padding(
@@ -141,11 +149,14 @@ class BeginnerFeedback extends StatelessWidget {
                                   child: Row(
                                     spacing: 3,
                                     children: [
-                                      Icon(icon, color: color, size: 14),
+                                      Icon(icon, color: badgeColor, size: 14),
                                       Text(
-                                        label,
+                                        t.pokerBeginnerStreetGrade(
+                                          streetName(t, decision!.street),
+                                          label,
+                                        ),
                                         style: TextStyle(
-                                          color: color,
+                                          color: badgeColor,
                                           fontSize: 13,
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -167,7 +178,7 @@ class BeginnerFeedback extends StatelessWidget {
                             ),
                           ],
                         ),
-                        if (latest != null)
+                        if (latest != null && !oldStreet)
                           Text(
                             _reason(t, latest),
                             textAlign: TextAlign.center,

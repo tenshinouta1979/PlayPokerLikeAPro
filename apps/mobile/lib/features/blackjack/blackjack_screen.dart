@@ -1150,12 +1150,15 @@ class _BlackjackScreenState extends State<BlackjackScreen> {
                                     : (viewport.maxHeight < 625
                                           ? 330.0
                                           : 390.0),
-                                viewport.maxHeight -
-                                    (betting
-                                        ? (_isBankroll ? 347 : 240)
-                                        : (_isBankroll || coach != null
-                                              ? 244
-                                              : 207)),
+                                math.min(
+                                  math.max(530.0, viewport.maxWidth * 1.12),
+                                  viewport.maxHeight -
+                                      (betting
+                                          ? (_isBankroll ? 347 : 240)
+                                          : (_isBankroll || coach != null
+                                                ? 244
+                                                : 207)),
+                                ),
                               ),
                               decoration: BoxDecoration(
                                 gradient: AppTheme.tableStage,

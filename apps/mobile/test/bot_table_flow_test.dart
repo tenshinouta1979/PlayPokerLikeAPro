@@ -12,7 +12,12 @@ import 'package:poker_mind_pro/main.dart';
 import 'package:poker_mind_pro/theme/app_theme.dart';
 
 void main() {
-  for (final size in [const Size(390, 844), const Size(360, 640)]) {
+  for (final size in [
+    const Size(390, 844),
+    const Size(360, 640),
+    const Size(480, 980),
+    const Size(480, 1200),
+  ]) {
     testWidgets(
       'Beginner feedback stays between cards without moving the table at $size',
       (tester) async {
@@ -45,6 +50,9 @@ void main() {
         final hero = find.byKey(const ValueKey('poker-hero-cards'));
         final coach = find.byKey(const ValueKey('poker-coach'));
         final actions = find.byKey(const ValueKey('poker-action-bar'));
+        final stageRect = tester.getRect(
+          find.byKey(const ValueKey('poker-stage')),
+        );
         final boardRect = tester.getRect(board);
         final heroRect = tester.getRect(hero);
         final coachRect = tester.getRect(coach);
@@ -58,19 +66,27 @@ void main() {
 
         expect(boardRect.bottom, lessThan(coachRect.top));
         expect(coachRect.bottom, lessThan(heroRect.top));
+        expect(stageRect.height, lessThanOrEqualTo(610));
+        expect(stageRect.contains(boardRect.center), isTrue);
         expect(find.textContaining('Best play:'), findsNothing);
         await tester.tap(find.widgetWithText(FilledButton, 'Call $call [C]'));
         await tester.pumpAndSettle();
         expect(controller.view.street, BettingStreet.flop);
         expect(find.widgetWithText(FilledButton, 'Check [C]'), findsOneWidget);
         expectStable();
-        expect(find.textContaining('Best play:'), findsOneWidget);
+        expect(find.textContaining('Preflop · '), findsOneWidget);
+        expect(find.text('Flop is now in play'), findsOneWidget);
+        expect(find.textContaining('Best play:'), findsNothing);
+        expect(
+          find.textContaining('opening chart before anyone raises'),
+          findsNothing,
+        );
         expect(find.textContaining('1/100 · Goal 70%'), findsOneWidget);
         expect(find.byType(Dialog), findsNothing);
 
         await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
         await tester.pumpAndSettle();
-        expect(find.text('Mistake'), findsOneWidget);
+        expect(find.text('Flop · Mistake'), findsOneWidget);
         expect(find.text('Best play: Check'), findsOneWidget);
         expect(find.textContaining('2 decisions:'), findsOneWidget);
         expect(find.textContaining('2/100 · Goal 70%'), findsOneWidget);
